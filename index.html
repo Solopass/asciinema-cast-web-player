@@ -1953,6 +1953,10 @@
             this.gifProgressOverlay.classList.add('hidden');
             this.seek(origTime);
             if (wasPlaying) this.play();
+            if (this._gifCancelled) {
+              this.showToast('GIF export cancelled', 'xmark');
+              return;
+            }
 
             if (!obj.error) {
               const a = document.createElement('a');
@@ -1975,7 +1979,7 @@
       /**
        * Trim and Download Slice as valid .cast v2 file
        */
-      trimAndDownloadCast() {
+      async trimAndDownloadCast() {
         const startT = (this.loopA !== null) ? this.loopA : 0;
         const endT = (this.loopB !== null) ? this.loopB : this.totalDuration;
 
@@ -2008,6 +2012,7 @@
         if (startT > 0) {
           const origTime = this.currentTime;
           this.seek(startT);
+          await new Promise(r => this.term.write('', r));
           const buf = this.term.buffer.active;
           const lines = [];
           const startRow = Math.max(0, buf.viewportY);
@@ -2364,7 +2369,7 @@
           this.searchInput.focus();
         } else {
           this.searchBarOverlay.classList.add('hidden');
-          this.searchAddon.clearDecorations?.();
+          this.searchAddon?.clearDecorations?.();
           this.term.focus();
         }
       }
