@@ -1898,7 +1898,7 @@
           this.renderMarkerPins();
 
           this.seek(0);
-          if (this.editor) {
+          if (this.editor && !this._skipOriginalReset) {
             this.editor.syncFromPlayer();
           }
           this.showToast(`Loaded ${title} (${this.formatTime(this.totalDuration)})`, 'check');
@@ -3394,6 +3394,13 @@
           this.events[i].time = Number(Math.max(0, orig - shift).toFixed(3));
         }
 
+        if (compressedCount === 0) {
+          this.undoStack.pop();
+          this.updateUndoRedoButtons();
+          this.player.showToast(`No gaps > ${maxGap}s to compress`, 'compress');
+          return;
+        }
+
         this.markDirty();
         this.updateStats();
         this.renderTable();
@@ -3504,9 +3511,11 @@
           ...this.header,
           version: 2,
           width: cols,
-          height: rows
+          height: rows,
+          duration: Number(this.getDuration().toFixed(3))
         };
         delete outHeader.term;
+        delete outHeader.stdout;
         const lines = [JSON.stringify(outHeader)];
         for (const ev of this.events) {
           lines.push(JSON.stringify([Number(ev.time.toFixed(3)), ev.type, ev.data]));
