@@ -1175,7 +1175,10 @@
         this.exportModal?.classList.add('hidden');
         this.metaModal?.classList.add('hidden');
         this.shortcutsModal?.classList.add('hidden');
-        this.gifProgressOverlay?.classList.add('hidden');
+        if (this.gifProgressOverlay && !this.gifProgressOverlay.classList.contains('hidden')) {
+          this._gifCancelled = true;
+          this.gifProgressOverlay.classList.add('hidden');
+        }
         this.toggleSearchBar(false);
       }
 
@@ -1264,9 +1267,9 @@
       tick(now) {
         if (!this.isPlaying) return;
 
-        const deltaSeconds = ((now - this.lastTickTime) / 1000) * this.playbackRate;
+        const rawDelta = Math.max(0, Math.min(0.25, (now - this.lastTickTime) / 1000));
         this.lastTickTime = now;
-        this.currentTime += deltaSeconds;
+        this.currentTime += rawDelta * this.playbackRate;
 
         // A-B Loop Check
         if (this.loopB !== null && this.currentTime >= this.loopB) {
@@ -1275,10 +1278,19 @@
           return;
         }
 
-        // End of cast
+        // End of cast: flush remaining events without resetting/replaying from t=0
         if (this.currentTime >= this.totalDuration) {
           this.currentTime = this.totalDuration;
-          this.seek(this.totalDuration);
+          while (this.currentEventIndex < this.events.length) {
+            const ev = this.events[this.currentEventIndex++];
+            if (ev.type === 'o') this.term.write(ev.data);
+            else if (ev.type === 'r') {
+              const [c, r] = ev.data.split('x').map(Number);
+              if (c && r) this.term.resize(c, r);
+            }
+          }
+          this.timeScrubber.value = this.totalDuration;
+          this.currentTimeDisplay.textContent = this.formatTime(this.totalDuration);
           this.pause();
           return;
         }
@@ -1313,6 +1325,7 @@
       }
 
       seek(targetTime) {
+        if (!Number.isFinite(targetTime)) targetTime = 0;
         targetTime = Math.max(0, Math.min(this.totalDuration, targetTime));
         this.currentTime = targetTime;
         this.timeScrubber.value = targetTime;
@@ -1763,14 +1776,18 @@
         // Download PNG
         canvas.toBlob((blob) => {
           if (!blob) return;
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = `terminal-snapshot-${Math.round(this.currentTime)}s.png`;
-          a.click();
-          URL.revokeObjectURL(url);
+          this.triggerBlobDownload(blob, `terminal-snapshot-${Math.round(this.currentTime)}s.png`);
           this.showToast('Snapshot exported (.png)', 'camera');
         });
+      }
+
+      triggerBlobDownload(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
       }
 
       drawTerminalBufferToCanvas(ctx, originX, originY, charW, charH, theme, fontStr) {
@@ -1853,6 +1870,7 @@
         const wasPlaying = this.isPlaying;
         const origTime = this.currentTime;
         this.pause();
+        this._gifCancelled = false;
 
         this.gifProgressOverlay.classList.remove('hidden');
         this.gifProgressBar.style.width = '10%';
@@ -1878,6 +1896,12 @@
           const fontFamily = this.term.options.fontFamily || '"Fira Code", monospace';
 
           for (let f = 0; f < totalFrames; f++) {
+            if (this._gifCancelled) {
+              this.seek(origTime);
+              if (wasPlaying) this.play();
+              this.showToast('GIF export cancelled', 'xmark');
+              return;
+            }
             const frameTime = startT + (f * step);
             this.seek(frameTime);
             await new Promise(r => this.term.write('', r)); // Wait for xterm write queue flush
@@ -1890,6 +1914,13 @@
             const pct = Math.round(((f + 1) / totalFrames) * 60);
             this.gifProgressBar.style.width = `${pct}%`;
             this.gifProgressText.textContent = `Captured frame ${f + 1}/${totalFrames}`;
+          }
+
+          if (this._gifCancelled) {
+            this.seek(origTime);
+            if (wasPlaying) this.play();
+            this.showToast('GIF export cancelled', 'xmark');
+            return;
           }
 
           this.gifProgressText.textContent = 'Compiling GIF via Web Worker...';
@@ -1993,12 +2024,7 @@
         const finalCast = outputLines.join('\n');
 
         const blob = new Blob([finalCast], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `trimmed-${Math.round(startT)}s-${Math.round(endT)}s.cast`;
-        a.click();
-        URL.revokeObjectURL(url);
+        this.triggerBlobDownload(blob, `trimmed-${Math.round(startT)}s-${Math.round(endT)}s.cast`);
         this.showToast(`Trimmed .cast file downloaded (${this.formatTime(endT - startT)})`, 'scissors');
       }
 
@@ -2115,12 +2141,7 @@
         const mime = format === 'html' ? 'text/html' : 'text/plain';
 
         const blob = new Blob([content], { type: mime });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `terminal-transcript.${ext}`;
-        a.click();
-        URL.revokeObjectURL(url);
+        this.triggerBlobDownload(blob, `terminal-transcript.${ext}`);
         this.exportModal.classList.add('hidden');
         this.showToast(`Downloaded transcript (.${ext})`, 'download');
       }
