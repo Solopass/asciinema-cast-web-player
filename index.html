@@ -1631,6 +1631,12 @@
           status = 'warn';
           findings.push({ level: 'warn', message: 'Missing or invalid header.timestamp (Unix epoch)', time: 0 });
         }
+        const hdrCols = Number(header.term?.cols ?? header.width);
+        const hdrRows = Number(header.term?.rows ?? header.height);
+        if (!Number.isInteger(hdrCols) || hdrCols < 10 || hdrCols > 500 || !Number.isInteger(hdrRows) || hdrRows < 4 || hdrRows > 200) {
+          status = 'fail';
+          findings.push({ level: 'fail', message: `Invalid or missing terminal dimensions (${header.width}x${header.height})`, time: 0 });
+        }
         let nonZero = 0;
         let rounded3 = 0;
         for (const ev of events) {
@@ -1860,24 +1866,38 @@
         const findings = [];
         let status = 'pass';
         const pairs = [
-          { name: 'Bracketed paste (?2004)', open: /\x1b\[\?2004h/g, close: /\x1b\[\?2004l/g },
-          { name: 'App cursor (?1)', open: /\x1b\[\?1h/g, close: /\x1b\[\?1l/g },
-          { name: 'Alt screen (?1049)', open: /\x1b\[\?1049h/g, close: /\x1b\[\?1049l/g }
+          { name: 'Bracketed paste (?2004)', open: /\x1b\[\?2004h/g, close: /\x1b\[\?2004l/g, stuckLevel: 'fail' },
+          { name: 'App cursor (?1)', open: /\x1b\[\?1h/g, close: /\x1b\[\?1l/g, stuckLevel: 'warn' },
+          { name: 'Alt screen (?1049)', open: /\x1b\[\?1049h/g, close: /\x1b\[\?1049l/g, stuckLevel: 'fail' }
         ];
-        const counts = pairs.map(p => ({ name: p.name, open: 0, close: 0, lastTime: 0 }));
+        const state = pairs.map(p => ({ name: p.name, stuckLevel: p.stuckLevel, open: 0, close: 0, isOpen: false, lastOpenTime: 0, lastTime: 0 }));
+        const tokenRx = /\x1b\[\?(2004|1|1049)([hl])/g;
 
         for (const ev of events) {
-          if (ev.type !== 'o') continue;
-          pairs.forEach((p, idx) => {
-            const o = ev.data.match(p.open);
-            const c = ev.data.match(p.close);
-            if (o) { counts[idx].open += o.length; counts[idx].lastTime = ev.time; }
-            if (c) { counts[idx].close += c.length; counts[idx].lastTime = ev.time; }
-          });
+          if (ev.type !== 'o' || typeof ev.data !== 'string') continue;
+          tokenRx.lastIndex = 0;
+          let tm;
+          while ((tm = tokenRx.exec(ev.data)) !== null) {
+            const idx = tm[1] === '2004' ? 0 : (tm[1] === '1' ? 1 : 2);
+            const st = state[idx];
+            st.lastTime = ev.time;
+            if (tm[2] === 'h') {
+              st.open++;
+              st.isOpen = true;
+              st.lastOpenTime = ev.time;
+            } else {
+              st.close++;
+              st.isOpen = false;
+            }
+          }
         }
-        counts.forEach(c => {
-          if (c.open !== c.close) {
-            status = 'warn';
+        state.forEach(c => {
+          if (c.isOpen) {
+            if (c.stuckLevel === 'fail') status = 'fail';
+            else if (status === 'pass') status = 'warn';
+            findings.push({ level: c.stuckLevel, message: `Stuck state at EOF: ${c.name} opened and never closed before end of cast`, time: c.lastOpenTime });
+          } else if (c.open !== c.close) {
+            if (status === 'pass') status = 'warn';
             findings.push({ level: 'warn', message: `Unmatched ${c.name} toggle: ${c.open} open vs ${c.close} close`, time: c.lastTime });
           }
         });
@@ -1937,6 +1957,78 @@
         checks.push({
           id: 'timing-stats',
           title: '6. Timing Statistics (20ms–1000ms)',
+          status,
+          summary: findings[0]?.message || 'Checked',
+          findings
+        });
+      }
+
+      // 7. Playback & Stream Health (asciinema play)
+      {
+        const findings = [];
+        let status = 'pass';
+        const validTypes = new Set(['o', 'i', 'r', 'm', 'x']);
+        let prevT = -Infinity;
+        let backwardCount = 0;
+        let badTimeCount = 0;
+        let badTypeCount = 0;
+        let badPayloadCount = 0;
+        let bareLfLines = 0;
+
+        for (let i = 0; i < events.length; i++) {
+          const ev = events[i];
+          if (!Number.isFinite(ev.time) || ev.time < 0) {
+            badTimeCount++;
+            status = 'fail';
+            if (badTimeCount <= 3) {
+              findings.push({ level: 'fail', message: `Invalid/negative timestamp at event #${i + 1}: ${ev.time}`, time: 0 });
+            }
+          } else if (ev.time < prevT) {
+            backwardCount++;
+            status = 'fail';
+            if (backwardCount <= 3) {
+              findings.push({ level: 'fail', message: `Non-monotonic timestamp at event #${i + 1}: ${ev.time.toFixed(6)}s < ${prevT.toFixed(6)}s`, time: ev.time });
+            }
+          }
+          if (Number.isFinite(ev.time) && ev.time >= 0) prevT = ev.time;
+
+          if (!validTypes.has(ev.type)) {
+            badTypeCount++;
+            if (status === 'pass') status = 'warn';
+            if (badTypeCount <= 3) {
+              findings.push({ level: 'warn', message: `Unexpected event type "${ev.type}" at event #${i + 1}`, time: Number.isFinite(ev.time) ? ev.time : 0 });
+            }
+          }
+
+          if (ev.type === 'o' && typeof ev.data !== 'string') {
+            badPayloadCount++;
+            status = 'fail';
+            if (badPayloadCount <= 3) {
+              findings.push({ level: 'fail', message: `Non-string 'o' payload at event #${i + 1}`, time: Number.isFinite(ev.time) ? ev.time : 0 });
+            }
+          } else if (ev.type === 'r' && (typeof ev.data !== 'string' || !/^\d+x\d+$/.test(ev.data))) {
+            badPayloadCount++;
+            status = 'fail';
+            if (badPayloadCount <= 3) {
+              findings.push({ level: 'fail', message: `Malformed 'r' resize payload "${ev.data}" at event #${i + 1}`, time: Number.isFinite(ev.time) ? ev.time : 0 });
+            }
+          } else if (ev.type === 'o' && typeof ev.data === 'string') {
+            const matches = ev.data.match(/(?:^|[^\r])\n/g);
+            if (matches) bareLfLines += matches.length;
+          }
+        }
+
+        if (bareLfLines > 20) {
+          if (status === 'pass') status = 'info';
+          findings.push({ level: 'info', message: `${bareLfLines} line(s) use bare \\n without \\r\\n (may staircase on raw Linux TTYs)`, time: null });
+        }
+        if (findings.length === 0) {
+          findings.push({ level: 'pass', message: `Monotonic timestamps, valid event types, and clean payloads across ${events.length} event(s)`, time: null });
+        }
+
+        checks.push({
+          id: 'playback-health',
+          title: '7. Playback & Stream Health (asciinema play)',
           status,
           summary: findings[0]?.message || 'Checked',
           findings
