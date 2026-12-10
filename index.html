@@ -943,13 +943,15 @@
           e.target.value = '';
         });
 
-        // Drag & Drop
+        // Drag & Drop (only activate overlay when dragging actual files)
         window.addEventListener('dragenter', (e) => {
+          if (!e.dataTransfer?.types?.includes('Files')) return;
           e.preventDefault();
           this.dragEnterCount++;
           document.getElementById('dropOverlay').classList.remove('hidden');
         });
         window.addEventListener('dragleave', (e) => {
+          if (!e.dataTransfer?.types?.includes('Files')) return;
           e.preventDefault();
           this.dragEnterCount--;
           if (this.dragEnterCount <= 0) {
@@ -958,6 +960,7 @@
           }
         });
         window.addEventListener('dragover', (e) => {
+          if (!e.dataTransfer?.types?.includes('Files')) return;
           e.preventDefault();
           e.dataTransfer.dropEffect = 'copy';
         });
@@ -968,6 +971,9 @@
           const file = e.dataTransfer.files[0];
           if (file) this.loadFile(file);
         });
+
+        // Live hashchange deep-linking (#t=...)
+        window.addEventListener('hashchange', () => this.checkUrlDeepLink());
 
         // Font Switcher
         document.getElementById('fontSelect')?.addEventListener('change', (e) => {
@@ -1804,10 +1810,10 @@
 
           for (let c = 0; c < cols; c++) {
             const cell = line.getCell(c);
-            if (!cell) continue;
+            if (!cell || cell.getWidth() === 0) continue;
 
             const char = cell.getChars();
-            const charWidth = cell.getWidth() || 1;
+            const charWidth = cell.getWidth();
             const x = originX + (c * charW);
             const y = originY + (r * charH);
 
@@ -1852,10 +1858,18 @@
        * In-Browser Animated GIF Export via gifshot
        */
       async exportAnimatedGif() {
+        if (this._isExportingGif) return;
         if (!window.gifshot) {
           this.showToast('GIF engine is loading, please try again in a moment', 'triangle-exclamation');
           return;
         }
+        this._isExportingGif = true;
+        if (this.gifExportBtn) this.gifExportBtn.disabled = true;
+
+        const finishGifExport = () => {
+          this._isExportingGif = false;
+          if (this.gifExportBtn) this.gifExportBtn.disabled = false;
+        };
 
         const startT = (this.loopA !== null) ? this.loopA : 0;
         const rawEndT = (this.loopB !== null) ? this.loopB : Math.min(this.totalDuration, startT + 10);
@@ -1897,6 +1911,7 @@
 
           for (let f = 0; f < totalFrames; f++) {
             if (this._gifCancelled) {
+              finishGifExport();
               this.seek(origTime);
               if (wasPlaying) this.play();
               this.showToast('GIF export cancelled', 'xmark');
@@ -1917,6 +1932,7 @@
           }
 
           if (this._gifCancelled) {
+            finishGifExport();
             this.seek(origTime);
             if (wasPlaying) this.play();
             this.showToast('GIF export cancelled', 'xmark');
@@ -1933,6 +1949,7 @@
             interval: step,
             numWorkers: window.location.protocol === 'file:' ? 0 : 2
           }, (obj) => {
+            finishGifExport();
             this.gifProgressOverlay.classList.add('hidden');
             this.seek(origTime);
             if (wasPlaying) this.play();
@@ -1948,6 +1965,7 @@
             }
           });
         } catch (err) {
+          finishGifExport();
           this.gifProgressOverlay.classList.add('hidden');
           this.seek(origTime);
           this.showToast('GIF export failed: ' + err.message, 'triangle-exclamation');
