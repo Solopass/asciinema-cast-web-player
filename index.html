@@ -1088,6 +1088,7 @@
           <span id="auditPassBadge" class="px-2 py-0.5 rounded-full bg-emerald-950/80 text-emerald-300 border border-emerald-700/60">0 Pass</span>
           <span id="auditWarnBadge" class="px-2 py-0.5 rounded-full bg-amber-950/80 text-amber-300 border border-amber-700/60">0 Warn</span>
           <span id="auditFailBadge" class="px-2 py-0.5 rounded-full bg-rose-950/80 text-rose-300 border border-rose-700/60">0 Fail</span>
+          <span id="auditInfoBadge" class="hidden px-2 py-0.5 rounded-full bg-cyan-950/80 text-cyan-300 border border-cyan-700/60">0 Info</span>
         </div>
         <span class="text-[11px] text-slate-400">Click any timestamp badge to seek the player.</span>
       </div>
@@ -1633,7 +1634,7 @@
         const wallPoints = [];
         const nmapStartRx = /Starting\s+Nmap[^\n]*?\bat\s+(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}(?::\d{2})?)/gi;
         const sslSysRx = /(?:ssl-date|System time):\s*(\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2})(?:\s*([+-]\d+)s)?/gi;
-        const atEtcRx = /\b(?:at|ETC:)\s+(\d{1,2}:\d{2}(?::\d{2})?)\b/g;
+        const atEtcRx = /\bat\s+(\d{1,2}:\d{2}(?::\d{2})?)\b/g;
 
         for (const ev of events) {
           if (ev.type !== 'o') continue;
@@ -1912,6 +1913,7 @@
       for (const c of checks) {
         if (c.status === 'fail') summary.fail++;
         else if (c.status === 'warn') summary.warn++;
+        else if (c.status === 'info') summary.info++;
         else summary.pass++;
       }
       return { summary, checks };
@@ -1946,7 +1948,7 @@
         // Commands
         const cmds = [];
         const lines = text.replace(/\r/g, '').split('\n');
-        const cmdRx = /(?:┌──\([^\n]*\)\-\[[^\]]*\]\s*(?:\r?\n)?└─[$#]|[$#❯➜%])\s+(.+)$/;
+        const cmdRx = /^(?:.*?(?:[a-zA-Z0-9._-]+(?:@|㉿)[a-zA-Z0-9._-]+[^\n]*?[$#%]|└─[$#])|[$#❯➜%])\s+(.+)$/;
         for (const ln of lines) {
           const cm = cmdRx.exec(ln);
           if (cm && cm[1].trim()) cmds.push(cm[1].trim().slice(0, 60));
@@ -2008,7 +2010,7 @@
       const m = Math.min(dB.length, 600);
       const rA = Array.from({ length: n }, (_, i) => dA[Math.floor((i / n) * dA.length)]);
       const rB = Array.from({ length: m }, (_, i) => dB[Math.floor((i / m) * dB.length)]);
-      const band = Math.max(15, Math.floor(Math.max(n, m) * 0.1));
+      const band = Math.max(15, Math.floor(Math.max(n, m) * 0.15), Math.abs(n - m));
       const INF = 1e12;
       let prev = new Float64Array(m + 1).fill(INF);
       let curr = new Float64Array(m + 1).fill(INF);
@@ -2016,8 +2018,9 @@
 
       for (let i = 1; i <= n; i++) {
         curr.fill(INF);
-        const jStart = Math.max(1, i - band);
-        const jEnd = Math.min(m, i + band);
+        const jCenter = Math.round((i * m) / n);
+        const jStart = Math.max(1, jCenter - band);
+        const jEnd = Math.min(m, jCenter + band);
         for (let j = jStart; j <= jEnd; j++) {
           const cost = Math.abs(rA[i - 1] - rB[j - 1]);
           curr[j] = cost + Math.min(prev[j], curr[j - 1], prev[j - 1]);
@@ -2773,7 +2776,7 @@
           pBtn?.classList.add('text-slate-300', 'font-medium');
           eBtn?.classList.add('bg-amber-600', 'text-white', 'font-semibold', 'shadow-sm');
           eBtn?.classList.remove('text-slate-300', 'font-medium');
-          if (this.editor && !this.editor.isDirty) {
+          if (this.editor && !this.editor.isDirty && this.editor.events.length === 0) {
             this.editor.syncFromPlayer();
           }
         } else {
@@ -3765,7 +3768,9 @@
 
         // Preserve visible screen content at startT when trimming from mid-session
         if (startT > 0) {
+          const wasPlaying = this.isPlaying;
           const origTime = this.currentTime;
+          this.pause();
           this.seek(startT);
           await new Promise(r => this.term.write('', r));
           const buf = this.term.buffer.active;
@@ -3777,6 +3782,7 @@
           }
           while (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
           this.seek(origTime);
+          if (wasPlaying) this.play();
           if (lines.length > 0) {
             trimmedEvents.unshift([0, 'o', lines.join('\r\n') + '\r\n']);
           }
@@ -3823,6 +3829,11 @@
         document.getElementById('auditPassBadge').textContent = `${report.summary.pass} Pass`;
         document.getElementById('auditWarnBadge').textContent = `${report.summary.warn} Warn`;
         document.getElementById('auditFailBadge').textContent = `${report.summary.fail} Fail`;
+        const infoBadge = document.getElementById('auditInfoBadge');
+        if (infoBadge) {
+          infoBadge.classList.toggle('hidden', report.summary.info === 0);
+          infoBadge.textContent = `${report.summary.info} Info`;
+        }
 
         const statusBadge = (st) => {
           if (st === 'fail') return '<span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 font-semibold text-[10px] uppercase">Fail</span>';
@@ -4905,11 +4916,11 @@
 
         // Add marker / event
         document.getElementById('edAddMarkerBtn')?.addEventListener('click', () => {
-          const t = Number((this.player.currentTime || 0).toFixed(3));
+          const t = roundTimestamp(this.player.currentTime || 0);
           this.insertEventAtTime(t, 'm', 'Bookmark');
         });
         document.getElementById('edAddEventBtn')?.addEventListener('click', () => {
-          const t = Number((this.player.currentTime || 0).toFixed(3));
+          const t = roundTimestamp(this.player.currentTime || 0);
           this.insertEventAtTime(t, 'o', '\\r\\n');
         });
       }
@@ -5383,7 +5394,7 @@
         this.events.sort((a, b) => a.time - b.time);
         this.markDirty();
         this.updateStats();
-        this.renderTable();
+        this.renderCurrentView();
         this.player.showToast(`Inserted '${type}' event at ${time.toFixed(2)}s`, 'plus');
       }
 
