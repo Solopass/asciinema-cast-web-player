@@ -1468,13 +1468,14 @@
             if (m) {
               const afterPrompt = line.slice(m.index + m[0].length).trim();
               const blkStart = pendingPromptStartIdx !== null ? pendingPromptStartIdx : i;
-              if (afterPrompt.length > 0) {
-                if (currentBlock) {
-                  currentBlock.endIdx = Math.max(currentBlock.startIdx, blkStart - 1);
-                  currentBlock.endTime = events[currentBlock.endIdx].time;
-                  currentBlock.duration = Math.max(0, currentBlock.endTime - currentBlock.startTime);
-                  blocks.push(currentBlock);
-                }
+              if (currentBlock && !currentBlock.awaitingCommand) {
+                currentBlock.endIdx = Math.max(currentBlock.startIdx, blkStart - 1);
+                currentBlock.endTime = events[currentBlock.endIdx].time;
+                currentBlock.duration = Math.max(0, currentBlock.endTime - currentBlock.startTime);
+                blocks.push(currentBlock);
+                currentBlock = null;
+              }
+              if (!currentBlock) {
                 currentBlock = {
                   id: blockId++,
                   startIdx: blkStart,
@@ -1483,15 +1484,24 @@
                   endTime: ev.time,
                   duration: Math.max(0, ev.time - events[blkStart].time),
                   command: afterPrompt.slice(0, 120),
+                  awaitingCommand: afterPrompt.length === 0,
                   hasError: false,
                   textAccum: ''
                 };
+              } else if (afterPrompt.length > 0) {
+                currentBlock.command = afterPrompt.slice(0, 120);
+                currentBlock.awaitingCommand = false;
               }
               pendingPromptStartIdx = null;
             } else if (currentBlock) {
-              currentBlock.textAccum += line + '\n';
-              if (errorRx && errorRx.test(line)) {
-                currentBlock.hasError = true;
+              if (currentBlock.awaitingCommand) {
+                currentBlock.command = line.trim().slice(0, 120);
+                currentBlock.awaitingCommand = false;
+              } else {
+                currentBlock.textAccum += line + '\n';
+                if (errorRx && errorRx.test(line)) {
+                  currentBlock.hasError = true;
+                }
               }
               pendingPromptStartIdx = null;
             } else {
@@ -1506,18 +1516,34 @@
           currentBlock.endIdx = i;
           currentBlock.endTime = ev.time;
           currentBlock.duration = Math.max(0, currentBlock.endTime - currentBlock.startTime);
-          currentBlock.textAccum += clean;
-          if (errorRx && errorRx.test(currentBlock.textAccum)) {
-            currentBlock.hasError = true;
+          if (!currentBlock.awaitingCommand) {
+            currentBlock.textAccum += clean;
+            if (errorRx && errorRx.test(currentBlock.textAccum)) {
+              currentBlock.hasError = true;
+            }
           }
         }
       }
 
       if (currentBlock) {
-        currentBlock.endIdx = events.length - 1;
-        currentBlock.endTime = events[currentBlock.endIdx].time;
-        currentBlock.duration = Math.max(0, currentBlock.endTime - currentBlock.startTime);
-        blocks.push(currentBlock);
+        if (buf && buf.trim()) {
+          const remClean = buf.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+          if (currentBlock.awaitingCommand) {
+            currentBlock.command = remClean.trim().slice(0, 120);
+            currentBlock.awaitingCommand = false;
+          } else if (!currentBlock.textAccum.endsWith(remClean)) {
+            currentBlock.textAccum += remClean;
+            if (errorRx && errorRx.test(remClean)) {
+              currentBlock.hasError = true;
+            }
+          }
+        }
+        if (currentBlock.command) {
+          currentBlock.endIdx = events.length - 1;
+          currentBlock.endTime = events[currentBlock.endIdx].time;
+          currentBlock.duration = Math.max(0, currentBlock.endTime - currentBlock.startTime);
+          blocks.push(currentBlock);
+        }
       }
 
       return blocks;
@@ -1911,6 +1937,16 @@
 
       const summary = { pass: 0, warn: 0, fail: 0, info: 0 };
       for (const c of checks) {
+        const primary =
+          c.findings.find(f => f.level === 'fail') ||
+          c.findings.find(f => f.level === 'warn') ||
+          c.findings.find(f => f.level === 'info') ||
+          c.findings[0];
+        if (primary) {
+          c.summary = c.findings.length > 1
+            ? `${primary.message} (+${c.findings.length - 1} more)`
+            : primary.message;
+        }
         if (c.status === 'fail') summary.fail++;
         else if (c.status === 'warn') summary.warn++;
         else if (c.status === 'info') summary.info++;
@@ -2799,6 +2835,7 @@
         document.getElementById('batchTriageModal')?.classList.add('hidden');
         document.getElementById('stitchModal')?.classList.add('hidden');
         document.getElementById('editorCompareModal')?.classList.add('hidden');
+        document.getElementById('frameStylePopover')?.classList.add('hidden');
         this.editor?.closeSplicePreview();
         if (this.gifProgressOverlay && !this.gifProgressOverlay.classList.contains('hidden')) {
           this._gifCancelled = true;
