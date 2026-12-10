@@ -175,7 +175,7 @@
     <div class="flex-1 flex flex-col p-3 md:p-5 overflow-auto items-center justify-start min-h-0">
       
       <!-- TERMINAL WINDOW CARD -->
-      <div id="terminalWindowFrame" class="w-full max-w-5xl bg-slate-900 border border-slate-800 rounded-xl shadow-2xl overflow-hidden flex flex-col transition-all duration-200">
+      <div id="terminalWindowFrame" class="w-full max-w-5xl fullscreen:max-w-none fullscreen:rounded-none fullscreen:h-full bg-slate-900 border border-slate-800 rounded-xl shadow-2xl overflow-hidden flex flex-col transition-all duration-200">
         
         <!-- Terminal Window Titlebar -->
         <div class="bg-slate-950/90 border-b border-slate-800/80 px-4 py-2.5 flex items-center justify-between shrink-0 select-none">
@@ -239,7 +239,7 @@
         </div>
 
         <!-- Terminal Viewport Area -->
-        <div class="relative bg-[#0f141c] p-3 overflow-hidden flex items-center justify-center" style="min-height: 380px;">
+        <div class="relative flex-1 bg-[#0f141c] p-3 overflow-hidden flex items-center justify-center" style="min-height: 380px;">
           <div id="terminal" class="w-full overflow-hidden"></div>
           
           <!-- In-Terminal Quick Search Bar Overlay (Ctrl+F) -->
@@ -361,7 +361,7 @@
         <span><kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono-term text-[10px]">←</kbd> <kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono-term text-[10px]">→</kbd> Seek ±5s</span>
         <span><kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono-term text-[10px]">Shift+←/→</kbd> Step 1 Frame</span>
         <span><kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono-term text-[10px]">Ctrl+F</kbd> Search</span>
-        <span><kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono-term text-[10px]">[</kbd> <kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono-term text-[10px">]</kbd> Loop Slice</span>
+        <span><kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono-term text-[10px]">[</kbd> <kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono-term text-[10px]">]</kbd> Loop Slice</span>
         <span><kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono-term text-[10px]">?</kbd> All Shortcuts</span>
       </div>
     </div>
@@ -448,23 +448,29 @@
       <div class="space-y-1.5">
         <label class="text-xs font-semibold text-slate-300">Format:</label>
         <div class="grid grid-cols-3 gap-2 text-xs">
-          <label class="flex flex-col items-center justify-center p-3 rounded-lg bg-slate-950 border border-slate-800 cursor-pointer hover:border-cyan-500 text-center">
-            <input type="radio" name="exportFormat" value="md" checked class="sr-only">
-            <i class="fa-brands fa-markdown text-xl text-cyan-400 mb-1"></i>
-            <span class="font-semibold text-white">Markdown</span>
-            <span class="text-[10px] text-slate-400">.md codeblock</span>
+          <label class="cursor-pointer">
+            <input type="radio" name="exportFormat" value="md" checked class="sr-only peer">
+            <div class="flex flex-col items-center justify-center p-3 rounded-lg bg-slate-950 border border-slate-800 hover:border-cyan-500/60 peer-checked:border-cyan-500 peer-checked:bg-slate-900 peer-checked:ring-1 peer-checked:ring-cyan-500/40 text-center transition">
+              <i class="fa-brands fa-markdown text-xl text-cyan-400 mb-1"></i>
+              <span class="font-semibold text-white">Markdown</span>
+              <span class="text-[10px] text-slate-400">.md codeblock</span>
+            </div>
           </label>
-          <label class="flex flex-col items-center justify-center p-3 rounded-lg bg-slate-950 border border-slate-800 cursor-pointer hover:border-cyan-500 text-center">
-            <input type="radio" name="exportFormat" value="txt" class="sr-only">
-            <i class="fa-regular fa-file-lines text-xl text-emerald-400 mb-1"></i>
-            <span class="font-semibold text-white">Plain Text</span>
-            <span class="text-[10px] text-slate-400">Clean terminal text</span>
+          <label class="cursor-pointer">
+            <input type="radio" name="exportFormat" value="txt" class="sr-only peer">
+            <div class="flex flex-col items-center justify-center p-3 rounded-lg bg-slate-950 border border-slate-800 hover:border-cyan-500/60 peer-checked:border-cyan-500 peer-checked:bg-slate-900 peer-checked:ring-1 peer-checked:ring-cyan-500/40 text-center transition">
+              <i class="fa-regular fa-file-lines text-xl text-emerald-400 mb-1"></i>
+              <span class="font-semibold text-white">Plain Text</span>
+              <span class="text-[10px] text-slate-400">Clean terminal text</span>
+            </div>
           </label>
-          <label class="flex flex-col items-center justify-center p-3 rounded-lg bg-slate-950 border border-slate-800 cursor-pointer hover:border-cyan-500 text-center">
-            <input type="radio" name="exportFormat" value="html" class="sr-only">
-            <i class="fa-solid fa-code text-xl text-amber-400 mb-1"></i>
-            <span class="font-semibold text-white">Standalone Player</span>
-            <span class="text-[10px] text-slate-400">Self-contained .html</span>
+          <label class="cursor-pointer">
+            <input type="radio" name="exportFormat" value="html" class="sr-only peer">
+            <div class="flex flex-col items-center justify-center p-3 rounded-lg bg-slate-950 border border-slate-800 hover:border-cyan-500/60 peer-checked:border-cyan-500 peer-checked:bg-slate-900 peer-checked:ring-1 peer-checked:ring-cyan-500/40 text-center transition">
+              <i class="fa-solid fa-code text-xl text-amber-400 mb-1"></i>
+              <span class="font-semibold text-white">Standalone Player</span>
+              <span class="text-[10px] text-slate-400">Self-contained .html</span>
+            </div>
           </label>
         </div>
       </div>
@@ -934,6 +940,7 @@
         document.getElementById('fileInput')?.addEventListener('change', (e) => {
           const file = e.target.files[0];
           if (file) this.loadFile(file);
+          e.target.value = '';
         });
 
         // Drag & Drop
@@ -1035,22 +1042,25 @@
         this.searchInput?.addEventListener('input', (e) => {
           const val = e.target.value;
           if (val) {
-            this.searchAddon.findNext(val);
+            this.searchAddon?.findNext(val);
+          } else {
+            this.searchAddon?.clearDecorations?.();
+            if (this.searchResultCount) this.searchResultCount.textContent = '';
           }
         });
         this.searchInput?.addEventListener('keydown', (e) => {
           if (e.key === 'Enter') {
             if (e.shiftKey) {
-              this.searchAddon.findPrevious(this.searchInput.value);
+              this.searchAddon?.findPrevious(this.searchInput.value);
             } else {
-              this.searchAddon.findNext(this.searchInput.value);
+              this.searchAddon?.findNext(this.searchInput.value);
             }
           } else if (e.key === 'Escape') {
             this.toggleSearchBar(false);
           }
         });
-        this.searchPrevBtn?.addEventListener('click', () => this.searchAddon.findPrevious(this.searchInput.value));
-        this.searchNextBtn?.addEventListener('click', () => this.searchAddon.findNext(this.searchInput.value));
+        this.searchPrevBtn?.addEventListener('click', () => this.searchAddon?.findPrevious(this.searchInput.value));
+        this.searchNextBtn?.addEventListener('click', () => this.searchAddon?.findNext(this.searchInput.value));
         this.searchCloseBtn?.addEventListener('click', () => this.toggleSearchBar(false));
 
         // Global Keyboard Shortcuts
@@ -1368,7 +1378,7 @@
       }
 
       setLoopA() {
-        this.loopA = this.currentTime;
+        this.loopA = Math.min(this.currentTime, Math.max(0, this.totalDuration - 0.1));
         if (this.loopB !== null && this.loopB <= this.loopA) {
           this.loopB = Math.min(this.totalDuration, this.loopA + 1.0);
         }
@@ -1380,7 +1390,10 @@
         if (this.loopA === null) {
           this.loopA = 0;
         }
-        this.loopB = Math.max(this.loopA + 0.1, this.currentTime);
+        if (this.loopA > Math.max(0, this.totalDuration - 0.1)) {
+          this.loopA = Math.max(0, this.totalDuration - 0.1);
+        }
+        this.loopB = Math.min(this.totalDuration, Math.max(this.loopA + 0.1, this.currentTime));
         this.updateAbOverlay();
         this.showToast(`Loop end B set at ${this.formatTime(this.loopB)}`, 'repeat');
       }
@@ -1448,7 +1461,9 @@
             // Asciinema v1 format
             let cumulativeTime = 0;
             headerObj.stdout.forEach(item => {
-              cumulativeTime += parseFloat(item[0]);
+              const dt = parseFloat(item[0]);
+              if (!Number.isFinite(dt)) return;
+              cumulativeTime += dt;
               parsedEvents.push({
                 time: cumulativeTime,
                 type: 'o',
@@ -1466,6 +1481,7 @@
                 const tuple = JSON.parse(line);
                 if (Array.isArray(tuple) && tuple.length >= 3) {
                   const t = parseFloat(tuple[0]);
+                  if (!Number.isFinite(t)) continue;
                   cumulativeTime = isV3 ? (cumulativeTime + t) : t;
                   parsedEvents.push({
                     time: cumulativeTime,
@@ -1506,8 +1522,10 @@
 
           this.seek(0);
           this.showToast(`Loaded ${title} (${this.formatTime(this.totalDuration)})`, 'check');
+          return true;
         } catch (err) {
           this.showToast(err.message || 'Error parsing .cast file', 'triangle-exclamation');
+          return false;
         }
       }
 
@@ -1537,9 +1555,10 @@
             return res.text();
           })
           .then(text => {
-            this.loadCastData(text, url);
-            this.urlModal.classList.add('hidden');
-            this.remoteUrlInput.value = '';
+            if (this.loadCastData(text, url)) {
+              this.urlModal.classList.add('hidden');
+              this.remoteUrlInput.value = '';
+            }
           })
           .catch(err => {
             this.showToast(`Failed to load URL: ${err.message}`, 'triangle-exclamation');
@@ -2041,16 +2060,35 @@
           }
           bodyContent = lines.join('\n');
         } else {
-          // Entire Session
-          const lines = [];
+          // Entire Session: emit timestamps only at the start of a line
+          const chunks = [];
+          let atLineStart = true;
           for (const ev of this.events) {
             if (ev.type === 'o') {
               const text = cleanText(ev.data).replace(/\r\n/g, '\n').replace(/\r/g, '\n');
-              const prefix = includeTimestamps ? `[${this.formatTime(ev.time)}] ` : '';
-              lines.push(prefix + text);
+              if (!text) continue;
+              if (includeTimestamps) {
+                const ts = `[${this.formatTime(ev.time)}] `;
+                const parts = text.split('\n');
+                for (let i = 0; i < parts.length; i++) {
+                  if (i > 0) {
+                    chunks.push('\n');
+                    atLineStart = true;
+                  }
+                  if (parts[i].length > 0) {
+                    if (atLineStart) {
+                      chunks.push(ts);
+                      atLineStart = false;
+                    }
+                    chunks.push(parts[i]);
+                  }
+                }
+              } else {
+                chunks.push(text);
+              }
             }
           }
-          bodyContent = lines.join('');
+          bodyContent = chunks.join('');
         }
 
         if (format === 'md') {
@@ -2128,12 +2166,14 @@
   <script>
     const events = ${castRaw};
     const header = ${headerRaw};
+    const initCols = parseInt(header.term?.cols || header.width || 80, 10);
+    const initRows = parseInt(header.term?.rows || header.height || 24, 10);
     const dur = events.length ? events[events.length - 1].time : 0;
-    const term = new Terminal({ fontFamily: 'monospace', fontSize: 14, theme: { background: '#1e293b' } });
+    const term = new Terminal({ fontFamily: 'monospace', fontSize: 14, convertEol: true, theme: { background: '#1e293b' } });
     const fit = new FitAddon.FitAddon();
     term.loadAddon(fit);
     term.open(document.getElementById('term'));
-    fit.fit();
+    term.resize(initCols, initRows);
 
     let curT = 0, curIdx = 0, playing = false, lastT = 0;
     const pBtn = document.getElementById('pBtn');
@@ -2145,12 +2185,24 @@
     function seekTo(t) {
       t = Math.max(0, Math.min(dur, t));
       curT = t; scrb.value = t; tm.textContent = fmt(t);
-      term.reset(); curIdx = 0;
-      let buf = '';
+      term.reset();
+      term.resize(initCols, initRows);
+      curIdx = 0;
+      let chunks = [];
       for (let i = 0; i < events.length; i++) {
-        if (events[i].time <= t) { if (events[i].type === 'o') buf += events[i].data; curIdx = i + 1; } else break;
+        const ev = events[i];
+        if (ev.time <= t) {
+          if (ev.type === 'o') {
+            chunks.push(ev.data);
+          } else if (ev.type === 'r') {
+            if (chunks.length) { term.write(chunks.join('')); chunks = []; }
+            const [c, r] = ev.data.split('x').map(Number);
+            if (c && r) term.resize(c, r);
+          }
+          curIdx = i + 1;
+        } else break;
       }
-      if (buf) term.write(buf);
+      if (chunks.length) term.write(chunks.join(''));
     }
     function tick(now) {
       if (!playing) return;
@@ -2158,7 +2210,12 @@
       lastT = now;
       if (curT >= dur) { curT = dur; playing = false; pBtn.textContent = 'Play'; }
       while (curIdx < events.length && events[curIdx].time <= curT) {
-        if (events[curIdx].type === 'o') term.write(events[curIdx].data);
+        const ev = events[curIdx];
+        if (ev.type === 'o') term.write(ev.data);
+        else if (ev.type === 'r') {
+          const [c, r] = ev.data.split('x').map(Number);
+          if (c && r) term.resize(c, r);
+        }
         curIdx++;
       }
       scrb.value = curT; tm.textContent = fmt(curT);
