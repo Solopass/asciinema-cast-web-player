@@ -1289,6 +1289,9 @@
             <button id="stitchAddCurrentBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-medium">
               + Add Current Editor Cast
             </button>
+            <button id="stitchClearBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-rose-950/60 hover:bg-rose-900/70 text-rose-300 border border-rose-800/60 font-medium">
+              Clear
+            </button>
           </div>
           <span id="stitchClipCount" class="font-mono-term text-slate-400">0 clips</span>
         </div>
@@ -3144,6 +3147,7 @@
 
           this.seek(0);
           if (this.editor && !this._skipOriginalReset) {
+            this.editor.secondCast = null;
             this.editor.syncFromPlayer();
           }
           this.showToast(`Loaded ${title} (${this.formatTime(this.totalDuration)})`, 'check');
@@ -4716,6 +4720,10 @@
           });
           this.renderStitchClips();
         });
+        document.getElementById('stitchClearBtn')?.addEventListener('click', () => {
+          this.stitchClips = [];
+          this.renderStitchClips();
+        });
         document.getElementById('applyStitchBtn')?.addEventListener('click', () => this.applyStitch());
         document.getElementById('editorResetBtn')?.addEventListener('click', () => {
           this.pushUndo();
@@ -4767,8 +4775,7 @@
             try {
               const parsed = parseCastText(ev.target.result);
               this.secondCast = { name: file.name, header: parsed.header, events: parsed.events };
-              this.openCompareModal();
-              this.setCompareTab('forensic');
+              this.openCompareModal({ initialTab: 'forensic' });
               this.player.showToast(`Loaded Cast B: ${file.name}`, 'code-compare');
             } catch (err) {
               this.player.showToast(`Failed to load second cast: ${err.message}`, 'triangle-exclamation');
@@ -6126,7 +6133,16 @@
           btns[k]?.classList.toggle('text-slate-300', !active);
           btns[k]?.classList.toggle('font-medium', !active);
         });
-        if (tab === 'forensic') this.renderForensicDiff();
+        if (tab === 'forensic') {
+          this.renderForensicDiff();
+        } else if (this._cmpNeedsVisualRender) {
+          this._cmpNeedsVisualRender = false;
+          if (this.ensureCompareTerminals()) {
+            const sc = document.getElementById('cmpProgressScrubber');
+            const ratio = sc ? (parseFloat(sc.value) / 100) : 1;
+            this.renderCompareAtRatio(Number.isFinite(ratio) ? ratio : 1);
+          }
+        }
       }
 
       ensureCompareTerminals() {
@@ -6201,10 +6217,9 @@
         };
       }
 
-      openCompareModal() {
+      openCompareModal({ initialTab = 'visual' } = {}) {
         if (!this.compareModal) return;
         this.compareModal.classList.remove('hidden');
-        this.setCompareTab('visual');
 
         const { castA, castB } = this._getComparePair();
         const titleEl = document.getElementById('compareModalTitle');
@@ -6237,10 +6252,16 @@
         if (ow !== ew || oh !== eh) metaChanges.push(`size ${ow}x${oh}→${ew}x${eh}`);
         document.getElementById('cmpMetaDiff').textContent = metaChanges.length ? `Metadata: ${metaChanges.join(', ')}` : 'Metadata unchanged';
 
-        if (!this.ensureCompareTerminals()) return;
         const sc = document.getElementById('cmpProgressScrubber');
         if (sc) sc.value = '100';
-        this.renderCompareAtRatio(1);
+        if (initialTab === 'forensic') {
+          this._cmpNeedsVisualRender = true;
+          this.setCompareTab('forensic');
+        } else {
+          this._cmpNeedsVisualRender = false;
+          this.setCompareTab(initialTab);
+          if (this.ensureCompareTerminals()) this.renderCompareAtRatio(1);
+        }
       }
 
       async renderCompareAtRatio(ratio) {
