@@ -162,6 +162,12 @@
         <span class="hidden md:inline">Audit</span>
       </button>
 
+      <!-- Batch / Classroom Triage -->
+      <button id="batchTriageBtn" title="Batch / Classroom Triage" class="px-2.5 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 flex items-center gap-1.5 text-xs font-medium transition">
+        <i class="fa-solid fa-layer-group text-xs"></i>
+        <span class="hidden md:inline">Triage</span>
+      </button>
+
       <!-- Compare Two Casts -->
       <button id="playerCompareBtn" title="Compare / Forensic Diff" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 flex items-center justify-center transition">
         <i class="fa-solid fa-code-compare text-xs"></i>
@@ -197,21 +203,25 @@
     <!-- CENTER TERMINAL & PLAYER CONTAINER -->
     <div id="playerWorkspace" class="flex-1 flex flex-col p-3 md:p-5 overflow-auto items-center justify-start min-h-0">
       
+      <!-- TERMINAL WINDOW BACKDROP (Demo Chrome & Framing Studio) -->
+      <div id="terminalFrameBackdrop" class="w-full max-w-5xl rounded-2xl transition-all duration-200">
       <!-- TERMINAL WINDOW CARD -->
-      <div id="terminalWindowFrame" class="w-full max-w-5xl fullscreen:max-w-none fullscreen:rounded-none fullscreen:h-full bg-slate-900 border border-slate-800 rounded-xl shadow-2xl overflow-hidden flex flex-col transition-all duration-200">
+      <div id="terminalWindowFrame" class="w-full fullscreen:max-w-none fullscreen:rounded-none fullscreen:h-full bg-slate-900 border border-slate-800 rounded-xl shadow-2xl overflow-hidden flex flex-col transition-all duration-200">
         
         <!-- Terminal Window Titlebar -->
-        <div class="bg-slate-950/90 border-b border-slate-800/80 px-4 py-2.5 flex items-center justify-between shrink-0 select-none">
+        <div id="terminalWindowTitlebar" class="bg-slate-950/90 border-b border-slate-800/80 px-4 py-2.5 flex items-center justify-between shrink-0 select-none">
           <!-- Window Controls (Traffic Lights) -->
           <div class="flex items-center gap-2">
-            <span class="w-3 h-3 rounded-full bg-rose-500/80 inline-block"></span>
-            <span class="w-3 h-3 rounded-full bg-amber-500/80 inline-block"></span>
-            <span class="w-3 h-3 rounded-full bg-emerald-500/80 inline-block"></span>
+            <div id="windowChromeLights" class="flex items-center gap-2">
+              <span class="w-3 h-3 rounded-full bg-rose-500/80 inline-block"></span>
+              <span class="w-3 h-3 rounded-full bg-amber-500/80 inline-block"></span>
+              <span class="w-3 h-3 rounded-full bg-emerald-500/80 inline-block"></span>
+            </div>
             <span id="windowTitleText" class="text-xs text-slate-400 font-mono-term ml-2 truncate min-w-0 max-w-[140px] sm:max-w-xs md:max-w-md">terminal — 80x24</span>
           </div>
 
           <!-- Quick Titlebar Actions -->
-          <div class="flex items-center gap-1 text-slate-400">
+          <div class="flex items-center gap-1 text-slate-400 relative">
             <!-- Font Switcher -->
             <select id="fontSelect" title="Terminal Font" class="bg-transparent text-[11px] text-slate-400 hover:text-slate-200 outline-none cursor-pointer px-1 py-0.5 rounded transition">
               <option value="'Fira Code', monospace" class="bg-slate-900 text-slate-200">Fira Code</option>
@@ -232,6 +242,61 @@
               <option value="retro-green" class="bg-slate-900 text-slate-200">Matrix Green</option>
             </select>
 
+            <!-- Demo Chrome & Framing Studio Popover -->
+            <button id="frameStyleBtn" type="button" title="Demo Chrome & Framing Studio" class="px-2 py-0.5 text-[11px] font-medium rounded bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white transition flex items-center gap-1">
+              <i class="fa-solid fa-wand-magic-sparkles text-[10px] text-cyan-400"></i>
+              <span class="hidden sm:inline">Frame</span>
+            </button>
+            <div id="frameStylePopover" class="hidden absolute right-0 top-full mt-2 w-72 rounded-xl bg-slate-900 border border-slate-700 shadow-2xl p-3.5 space-y-3 z-50 text-xs text-slate-200">
+              <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                <span class="font-bold text-white">Demo Chrome & Framing</span>
+                <button id="closeFrameStyleBtn" type="button" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+              </div>
+              <div>
+                <label class="text-[10px] text-slate-400 block mb-1">Window Chrome</label>
+                <select id="frameChromeSelect" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs text-white outline-none">
+                  <option value="macos">macOS (Traffic Lights)</option>
+                  <option value="minimal">Linux / Minimal</option>
+                  <option value="none">None</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-[10px] text-slate-400 block mb-1">Background Canvas</label>
+                <select id="frameBgSelect" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs text-white outline-none">
+                  <option value="none">None (Default)</option>
+                  <option value="solid">Solid Dark (#0b1120)</option>
+                  <option value="ocean">Ocean Gradient</option>
+                  <option value="sunset">Sunset Gradient</option>
+                  <option value="slate">Slate Gradient</option>
+                  <option value="cyber">Cyber Gradient</option>
+                </select>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="text-[10px] text-slate-400 block mb-0.5">Padding (<span id="framePadVal">0</span>px)</label>
+                  <input type="range" id="framePaddingRange" min="0" max="48" step="4" value="0" class="w-full">
+                </div>
+                <div>
+                  <label class="text-[10px] text-slate-400 block mb-0.5">Radius (<span id="frameRadVal">12</span>px)</label>
+                  <input type="range" id="frameRadiusRange" min="0" max="24" step="2" value="12" class="w-full">
+                </div>
+              </div>
+              <div class="flex items-center justify-between pt-1 border-t border-slate-800">
+                <label class="flex items-center gap-1.5 cursor-pointer text-[11px]">
+                  <input type="checkbox" id="frameShadowToggle" checked class="rounded text-cyan-500">
+                  <span>Drop Shadow</span>
+                </label>
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[10px] text-slate-400">WebM FPS:</span>
+                  <select id="webmFpsSelect" class="bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 text-[11px] text-white outline-none">
+                    <option value="24">24</option>
+                    <option value="30" selected>30</option>
+                    <option value="60">60</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
             <!-- Snapshot Button -->
             <button id="snapshotBtn" title="Export PNG Snapshot (S)" class="w-7 h-7 rounded hover:bg-slate-800 hover:text-cyan-400 flex items-center justify-center transition">
               <i class="fa-solid fa-camera text-xs"></i>
@@ -241,6 +306,12 @@
             <button id="gifExportBtn" title="Export Animated GIF" class="px-2 py-0.5 text-[11px] font-semibold rounded bg-slate-800 hover:bg-slate-700 text-cyan-400 hover:text-cyan-300 transition flex items-center gap-1">
               <i class="fa-solid fa-film text-[10px]"></i>
               <span>GIF</span>
+            </button>
+
+            <!-- WebM Video Export -->
+            <button id="webmExportBtn" title="Export Native WebM Video" class="px-2 py-0.5 text-[11px] font-semibold rounded bg-slate-800 hover:bg-slate-700 text-emerald-400 hover:text-emerald-300 transition flex items-center gap-1">
+              <i class="fa-solid fa-video text-[10px]"></i>
+              <span>WebM</span>
             </button>
 
             <!-- Trim & Save Cast -->
@@ -264,6 +335,9 @@
         <!-- Terminal Viewport Area -->
         <div class="relative flex-1 bg-[#0f141c] p-3 overflow-hidden flex items-center justify-center" style="min-height: 380px;">
           <div id="terminal" class="w-full overflow-hidden"></div>
+
+          <!-- Timed Callout Caption Overlay (via 'm' marker events) -->
+          <div id="terminalCaptionOverlay" class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 max-w-[85%] px-3.5 py-1.5 rounded-lg bg-slate-950/90 border border-cyan-500/40 text-slate-100 text-xs font-medium shadow-xl pointer-events-none z-20 text-center backdrop-blur-sm"></div>
           
           <!-- In-Terminal Quick Search Bar Overlay (Ctrl+F) -->
           <div id="searchBarOverlay" class="absolute top-4 right-4 bg-slate-900/95 border border-slate-700 rounded-lg shadow-xl px-2.5 py-1.5 flex items-center gap-2 hidden z-20">
@@ -373,6 +447,12 @@
                 <input type="range" id="volumeSlider" min="0" max="100" value="0" title="Audio Volume" class="vol-slider w-14 cursor-pointer">
               </div>
 
+              <!-- Captions Toggle -->
+              <button id="captionsToggleBtn" type="button" title="Toggle Timed Callout Captions (m events)" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 font-medium flex items-center gap-1.5 transition">
+                <i class="fa-solid fa-closed-captioning text-xs"></i>
+                <span class="hidden sm:inline">Captions</span>
+              </button>
+
               <!-- Export Dropdown -->
               <button id="openExportModalBtn" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-medium flex items-center gap-1.5 transition">
                 <i class="fa-solid fa-file-export text-cyan-400"></i>
@@ -381,6 +461,7 @@
             </div>
           </div>
         </div>
+      </div>
       </div>
 
       <!-- Quick Shortcuts Tip Footer -->
@@ -444,6 +525,10 @@
         </div>
 
         <div class="flex items-center gap-2">
+          <button id="editorStitchBtn" type="button" title="Stitch / Merge Multiple .cast Files" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 text-xs font-medium flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-object-group text-[11px]"></i>
+            <span>Stitch</span>
+          </button>
           <button id="editorCompareBtn" title="Compare Original Input vs Edited Cast" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 text-xs font-medium flex items-center gap-1.5 transition">
             <i class="fa-solid fa-code-compare text-[11px]"></i>
             <span>Compare</span>
@@ -852,6 +937,30 @@
               <span class="text-[10px] text-slate-400">Self-contained .html</span>
             </div>
           </label>
+          <label class="cursor-pointer">
+            <input type="radio" name="exportFormat" value="sh" class="sr-only peer">
+            <div class="flex flex-col items-center justify-center p-3 rounded-lg bg-slate-950 border border-slate-800 hover:border-cyan-500/60 peer-checked:border-cyan-500 peer-checked:bg-slate-900 peer-checked:ring-1 peer-checked:ring-cyan-500/40 text-center transition">
+              <i class="fa-solid fa-terminal text-xl text-emerald-300 mb-1"></i>
+              <span class="font-semibold text-white">Shell Script</span>
+              <span class="text-[10px] text-slate-400">Runnable .sh</span>
+            </div>
+          </label>
+          <label class="cursor-pointer">
+            <input type="radio" name="exportFormat" value="lab" class="sr-only peer">
+            <div class="flex flex-col items-center justify-center p-3 rounded-lg bg-slate-950 border border-slate-800 hover:border-cyan-500/60 peer-checked:border-cyan-500 peer-checked:bg-slate-900 peer-checked:ring-1 peer-checked:ring-cyan-500/40 text-center transition">
+              <i class="fa-solid fa-book-open text-xl text-purple-400 mb-1"></i>
+              <span class="font-semibold text-white">Lab Report</span>
+              <span class="text-[10px] text-slate-400">Collapsible .md</span>
+            </div>
+          </label>
+          <label class="cursor-pointer">
+            <input type="radio" name="exportFormat" value="webm" class="sr-only peer">
+            <div class="flex flex-col items-center justify-center p-3 rounded-lg bg-slate-950 border border-slate-800 hover:border-cyan-500/60 peer-checked:border-cyan-500 peer-checked:bg-slate-900 peer-checked:ring-1 peer-checked:ring-cyan-500/40 text-center transition">
+              <i class="fa-solid fa-video text-xl text-rose-400 mb-1"></i>
+              <span class="font-semibold text-white">WebM Video</span>
+              <span class="text-[10px] text-slate-400">Native MediaRecorder</span>
+            </div>
+          </label>
         </div>
       </div>
 
@@ -864,6 +973,10 @@
         <label class="flex items-center gap-2 cursor-pointer text-slate-300">
           <input type="checkbox" id="exportOptStripAnsi" checked class="rounded text-cyan-500">
           <span>Strip raw ANSI escape control codes</span>
+        </label>
+        <label class="flex items-center gap-2 cursor-pointer text-slate-300">
+          <input type="checkbox" id="exportOptSkipErrors" checked class="rounded text-cyan-500">
+          <span>Skip error commands in .sh export (e.g. command not found)</span>
         </label>
         <div id="exportLangGroup" class="pt-1 flex items-center gap-2">
           <span class="text-slate-400">Markdown syntax lang:</span>
@@ -1088,17 +1201,135 @@
     </div>
   </div>
 
-  <!-- GIF RENDERING PROGRESS OVERLAY -->
+  <!-- BATCH / CLASSROOM TRIAGE MODAL -->
+  <div id="batchTriageModal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-slate-800 rounded-xl shadow-2xl max-w-6xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2.5">
+          <i class="fa-solid fa-layer-group text-emerald-400 text-sm"></i>
+          <h3 class="font-bold text-sm text-white">Batch / Classroom Triage</h3>
+          <span id="triageFileCount" class="text-[11px] font-mono-term text-slate-400">0 files loaded</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <input type="file" id="triageFileInput" accept=".cast,.json,.txt" multiple class="hidden">
+          <button id="triageAddFilesBtn" type="button" class="px-2.5 py-1 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-folder-plus text-[11px]"></i>
+            <span>Select .cast Files</span>
+          </button>
+          <button id="triageExportJsonBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium">Export .json</button>
+          <button id="triageExportMdBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium">Export .md</button>
+          <button id="closeTriageModalBtn" class="text-slate-400 hover:text-white ml-1"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+      </div>
+
+      <div class="p-4 flex-1 overflow-auto min-h-0 space-y-4 text-xs">
+        <div id="triageDropZone" class="border-2 border-dashed border-slate-700 hover:border-cyan-500/60 rounded-xl p-4 text-center text-slate-400 transition cursor-pointer">
+          Drop multiple <code class="text-cyan-300">.cast</code> files here or click <strong class="text-white">Select .cast Files</strong> (processed 100% locally in memory).
+        </div>
+
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <div class="flex items-center gap-2">
+            <span class="text-slate-400">Similarity Threshold:</span>
+            <input type="number" id="triageSimThreshold" value="75" min="10" max="100" step="5" class="w-16 bg-slate-950 border border-slate-700 rounded px-2 py-0.5 text-white font-mono-term text-xs">
+            <span class="text-slate-400">%</span>
+          </div>
+          <span class="text-[11px] text-slate-400">Click column headers to sort • Click any flagged pair to open Forensic Compare</span>
+        </div>
+
+        <div class="overflow-x-auto border border-slate-800 rounded-lg">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="bg-slate-950 text-[11px] uppercase tracking-wider text-slate-400 border-b border-slate-800">
+              <tr>
+                <th class="py-2 px-3 cursor-pointer triage-sort" data-sort="name">Filename</th>
+                <th class="py-2 px-3 cursor-pointer triage-sort" data-sort="duration">Duration</th>
+                <th class="py-2 px-3 cursor-pointer triage-sort" data-sort="events">Events</th>
+                <th class="py-2 px-3 cursor-pointer triage-sort" data-sort="fail">Audit (P / W / F)</th>
+                <th class="py-2 px-3">Top Flag</th>
+              </tr>
+            </thead>
+            <tbody id="triageTableBody" class="divide-y divide-slate-800/60 font-mono-term">
+              <tr><td colspan="5" class="py-6 text-center text-slate-500 font-sans">No files loaded yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="space-y-2">
+          <h4 class="font-bold text-slate-200">Pairwise Similarity Matrix</h4>
+          <div id="triageMatrixContainer" class="overflow-x-auto border border-slate-800 rounded-lg p-3 bg-slate-950/60 text-slate-400">
+            Load at least 2 .cast files to compute pairwise similarity.
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3 border-t border-slate-800 flex justify-end shrink-0">
+        <button id="dismissTriageModalBtn" class="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-medium">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CAST STITCHER / MERGER MODAL -->
+  <div id="stitchModal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-slate-800 rounded-xl shadow-2xl max-w-2xl w-full max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2.5">
+          <i class="fa-solid fa-object-group text-emerald-400 text-sm"></i>
+          <h3 class="font-bold text-sm text-white">Cast Stitcher / Merger</h3>
+        </div>
+        <button id="closeStitchModalBtn" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="p-4 flex-1 overflow-auto min-h-0 space-y-3 text-xs">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <div class="flex items-center gap-2">
+            <input type="file" id="stitchFileInput" accept=".cast,.json,.txt" multiple class="hidden">
+            <button id="stitchAddFilesBtn" type="button" class="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-semibold flex items-center gap-1.5">
+              <i class="fa-solid fa-plus text-[11px]"></i>
+              <span>Add .cast Files</span>
+            </button>
+            <button id="stitchAddCurrentBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-medium">
+              + Add Current Editor Cast
+            </button>
+          </div>
+          <span id="stitchClipCount" class="font-mono-term text-slate-400">0 clips</span>
+        </div>
+
+        <div id="stitchClipsList" class="space-y-1.5 bg-slate-950/70 border border-slate-800 rounded-lg p-2.5 min-h-[120px]">
+          <div class="text-center py-6 text-slate-500">Add 2 or more clips to stitch together.</div>
+        </div>
+
+        <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-3 space-y-2">
+          <label class="flex items-center gap-2 cursor-pointer text-slate-300">
+            <input type="checkbox" id="stitchOptClear" checked class="rounded text-cyan-500">
+            <span>Insert <code class="text-cyan-300">clear</code> (\x1b[2J\x1b[H) between clips</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer text-slate-300">
+            <input type="checkbox" id="stitchOptMarkers" checked class="rounded text-cyan-500">
+            <span>Auto-insert <code class="text-amber-300">m</code> chapter markers at clip boundaries</span>
+          </label>
+          <div class="flex items-center gap-2 pt-1">
+            <span class="text-slate-400">Gap between clips (sec):</span>
+            <input type="number" id="stitchOptGap" value="1.0" min="0" step="0.1" class="w-20 bg-slate-900 border border-slate-700 rounded px-2 py-0.5 text-white font-mono-term">
+          </div>
+        </div>
+      </div>
+      <div class="px-5 py-3 border-t border-slate-800 flex justify-end gap-2 shrink-0">
+        <button id="cancelStitchModalBtn" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs">Cancel</button>
+        <button id="applyStitchBtn" type="button" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs">Merge into Editor</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GIF / WEBM RENDERING PROGRESS OVERLAY -->
   <div id="gifProgressOverlay" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
     <div class="bg-slate-900 border border-slate-800 rounded-xl shadow-2xl max-w-sm w-full p-6 text-center space-y-4">
       <div class="w-12 h-12 rounded-full border-4 border-cyan-500 border-t-transparent animate-spin mx-auto"></div>
       <div>
-        <h4 class="font-bold text-white text-sm">Rendering Animated GIF</h4>
+        <h4 id="renderProgressTitle" class="font-bold text-white text-sm">Rendering Animated GIF</h4>
         <p id="gifProgressText" class="text-xs text-slate-400 mt-1">Capturing terminal frames...</p>
       </div>
       <div class="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
         <div id="gifProgressBar" class="bg-cyan-500 h-full w-0 transition-all duration-150"></div>
       </div>
+      <button id="cancelRenderProgressBtn" type="button" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-rose-300 border border-slate-700 text-xs font-medium">Cancel</button>
     </div>
   </div>
 
@@ -1170,6 +1401,167 @@
 
       if (parsedEvents.length === 0) throw new Error('No valid terminal events found');
       return { header: headerObj, events: parsedEvents };
+    }
+
+    function extractCommandBlocks(events = [], promptPatternStr = null, errorPatternStr = null) {
+      const defaultPrompt = String.raw`(?:┌──\([^\n]*\)\-\[[^\]]*\]\s*(?:\r?\n)?└─[$#]|[$#❯➜%])\s*`;
+      let promptRx;
+      try {
+        promptRx = new RegExp(promptPatternStr || defaultPrompt);
+      } catch {
+        promptRx = new RegExp(defaultPrompt);
+      }
+
+      const errStr = errorPatternStr ?? 'command not found';
+      let errorRx = null;
+      if (String(errStr).trim()) {
+        try {
+          errorRx = new RegExp(errStr, 'i');
+        } catch {
+          errorRx = null;
+        }
+      }
+
+      const blocks = [];
+      let buf = '';
+      let pendingPromptStartIdx = null;
+      let currentBlock = null;
+      let blockId = 1;
+
+      for (let i = 0; i < events.length; i++) {
+        const ev = events[i];
+        if (ev.type !== 'o') {
+          if (currentBlock && pendingPromptStartIdx === null) currentBlock.endIdx = i;
+          continue;
+        }
+
+        const clean = stripAnsi(ev.data);
+        buf += clean;
+        if (buf.length > 4096) buf = buf.slice(-2048);
+
+        if (pendingPromptStartIdx === null) {
+          const linesNow = buf.replace(/\r/g, '').split('\n');
+          const curLine = linesNow[linesNow.length - 1] || '';
+          if (promptRx.test(curLine)) {
+            pendingPromptStartIdx = i;
+          }
+        }
+
+        if ((ev.data.includes('\r') || ev.data.includes('\n')) && buf.trim()) {
+          const normalized = buf.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+          const parts = normalized.split('\n');
+          const remainder = parts.pop() || '';
+          for (const line of parts) {
+            if (!line.trim()) continue;
+            const m = promptRx.exec(line);
+            if (m) {
+              const afterPrompt = line.slice(m.index + m[0].length).trim();
+              const blkStart = pendingPromptStartIdx !== null ? pendingPromptStartIdx : i;
+              if (afterPrompt.length > 0) {
+                if (currentBlock) {
+                  currentBlock.endIdx = Math.max(currentBlock.startIdx, blkStart - 1);
+                  currentBlock.endTime = events[currentBlock.endIdx].time;
+                  currentBlock.duration = Math.max(0, currentBlock.endTime - currentBlock.startTime);
+                  blocks.push(currentBlock);
+                }
+                currentBlock = {
+                  id: blockId++,
+                  startIdx: blkStart,
+                  endIdx: i,
+                  startTime: events[blkStart].time,
+                  endTime: ev.time,
+                  duration: Math.max(0, ev.time - events[blkStart].time),
+                  command: afterPrompt.slice(0, 120),
+                  hasError: false,
+                  textAccum: ''
+                };
+              }
+              pendingPromptStartIdx = null;
+            } else if (currentBlock) {
+              currentBlock.textAccum += line + '\n';
+              if (errorRx && errorRx.test(line)) {
+                currentBlock.hasError = true;
+              }
+            }
+          }
+          buf = remainder;
+          pendingPromptStartIdx = null;
+        } else if (currentBlock && pendingPromptStartIdx === null) {
+          currentBlock.endIdx = i;
+          currentBlock.endTime = ev.time;
+          currentBlock.duration = Math.max(0, currentBlock.endTime - currentBlock.startTime);
+          currentBlock.textAccum += clean;
+          if (errorRx && errorRx.test(currentBlock.textAccum)) {
+            currentBlock.hasError = true;
+          }
+        }
+      }
+
+      if (currentBlock) {
+        currentBlock.endIdx = events.length - 1;
+        currentBlock.endTime = events[currentBlock.endIdx].time;
+        currentBlock.duration = Math.max(0, currentBlock.endTime - currentBlock.startTime);
+        blocks.push(currentBlock);
+      }
+
+      return blocks;
+    }
+
+    function stitchCasts(clips, { insertClear = true, gapSec = 1.0, insertMarkers = true } = {}) {
+      if (!Array.isArray(clips) || clips.length === 0) return { header: { version: 2, width: 80, height: 24 }, events: [] };
+      const firstH = clips[0].header || {};
+      const baseHeader = {
+        ...JSON.parse(JSON.stringify(firstH)),
+        version: 2,
+        width: parseInt(firstH.term?.cols || firstH.width || 80, 10),
+        height: parseInt(firstH.term?.rows || firstH.height || 24, 10)
+      };
+      delete baseHeader.term;
+      delete baseHeader.stdout;
+      delete baseHeader.duration;
+
+      const merged = [];
+      let cursorTime = 0;
+      let prevCols = baseHeader.width;
+      let prevRows = baseHeader.height;
+
+      clips.forEach((clip, idx) => {
+        const h = clip.header || {};
+        const cols = parseInt(h.term?.cols || h.width || prevCols, 10);
+        const rows = parseInt(h.term?.rows || h.height || prevRows, 10);
+
+        if (idx > 0) {
+          cursorTime = roundTimestamp(cursorTime + Math.max(0, gapSec));
+          if (insertClear) {
+            merged.push({ time: cursorTime, type: 'o', data: '\x1b[2J\x1b[H' });
+          }
+          if (cols !== prevCols || rows !== prevRows) {
+            merged.push({ time: cursorTime, type: 'r', data: `${cols}x${rows}` });
+            prevCols = cols;
+            prevRows = rows;
+          }
+        }
+
+        if (insertMarkers) {
+          const label = (h.title || clip.name || `Clip ${idx + 1}`).replace(/\.cast$/i, '');
+          merged.push({ time: cursorTime, type: 'm', data: label });
+        }
+
+        const evs = clip.events || [];
+        let maxClipT = 0;
+        for (const ev of evs) {
+          const t = Math.max(0, Number(ev.time) || 0);
+          if (t > maxClipT) maxClipT = t;
+          merged.push({
+            time: roundTimestamp(cursorTime + t),
+            type: ev.type,
+            data: ev.data
+          });
+        }
+        cursorTime = roundTimestamp(cursorTime + maxClipT);
+      });
+
+      return { header: baseHeader, events: merged };
     }
 
     function runCastIntegrityAudit(header = {}, events = []) {
@@ -1844,8 +2236,17 @@
         this.gifProgressOverlay = document.getElementById('gifProgressOverlay');
         this.gifProgressText = document.getElementById('gifProgressText');
         this.gifProgressBar = document.getElementById('gifProgressBar');
+        this.renderProgressTitle = document.getElementById('renderProgressTitle');
         this.gifExportBtn = document.getElementById('gifExportBtn');
+        this.webmExportBtn = document.getElementById('webmExportBtn');
         this.trimCastBtn = document.getElementById('trimCastBtn');
+        this.captionOverlay = document.getElementById('terminalCaptionOverlay');
+        this.captionsToggleBtn = document.getElementById('captionsToggleBtn');
+        this.captionsEnabled = true;
+        this.captionDuration = 4.0;
+        this.frameStyle = { chrome: 'macos', bg: 'none', padding: 0, radius: 12, shadow: true, fps: 30 };
+        this.triageItems = [];
+        this.triageSort = { key: 'fail', dir: -1 };
 
         // Audio controls
         this.audioToggleBtn = document.getElementById('audioToggleBtn');
@@ -2028,13 +2429,98 @@
           this.setTheme(e.target.value);
         });
 
-        // Snapshot, GIF, Trim & Copy
+        // Snapshot, GIF, WebM, Trim & Copy
         document.getElementById('snapshotBtn')?.addEventListener('click', () => this.exportSnapshotPng());
         this.gifExportBtn?.addEventListener('click', () => this.exportAnimatedGif());
+        this.webmExportBtn?.addEventListener('click', () => this.exportWebmVideo());
+        document.getElementById('cancelRenderProgressBtn')?.addEventListener('click', () => {
+          this._gifCancelled = true;
+          this._webmCancelled = true;
+        });
         this.trimCastBtn?.addEventListener('click', () => this.trimAndDownloadCast());
         document.getElementById('copyScreenBtn')?.addEventListener('click', () => this.copyBufferText());
         document.getElementById('fullscreenBtn')?.addEventListener('click', () => this.toggleFullscreen());
         document.getElementById('shareBtn')?.addEventListener('click', () => this.copyShareLink());
+
+        // Captions Toggle
+        this.captionsToggleBtn?.addEventListener('click', () => {
+          this.captionsEnabled = !this.captionsEnabled;
+          this.captionsToggleBtn.classList.toggle('text-cyan-300', this.captionsEnabled);
+          this.captionsToggleBtn.classList.toggle('text-slate-500', !this.captionsEnabled);
+          this.updateCaptionOverlay(this.currentTime);
+        });
+
+        // Demo Chrome & Framing Studio Popover
+        const framePop = document.getElementById('frameStylePopover');
+        document.getElementById('frameStyleBtn')?.addEventListener('click', (e) => {
+          e.stopPropagation();
+          framePop?.classList.toggle('hidden');
+        });
+        document.getElementById('closeFrameStyleBtn')?.addEventListener('click', () => framePop?.classList.add('hidden'));
+        document.addEventListener('click', (e) => {
+          if (framePop && !framePop.classList.contains('hidden')) {
+            if (!e.target.closest('#frameStylePopover') && !e.target.closest('#frameStyleBtn')) {
+              framePop.classList.add('hidden');
+            }
+          }
+        });
+        document.getElementById('frameChromeSelect')?.addEventListener('change', (e) => {
+          this.frameStyle.chrome = e.target.value;
+          this.applyFrameStyle();
+        });
+        document.getElementById('frameBgSelect')?.addEventListener('change', (e) => {
+          this.frameStyle.bg = e.target.value;
+          this.applyFrameStyle();
+        });
+        document.getElementById('framePaddingRange')?.addEventListener('input', (e) => {
+          this.frameStyle.padding = parseInt(e.target.value, 10) || 0;
+          const lbl = document.getElementById('framePadVal');
+          if (lbl) lbl.textContent = String(this.frameStyle.padding);
+          this.applyFrameStyle();
+        });
+        document.getElementById('frameRadiusRange')?.addEventListener('input', (e) => {
+          this.frameStyle.radius = parseInt(e.target.value, 10) || 0;
+          const lbl = document.getElementById('frameRadVal');
+          if (lbl) lbl.textContent = String(this.frameStyle.radius);
+          this.applyFrameStyle();
+        });
+        document.getElementById('frameShadowToggle')?.addEventListener('change', (e) => {
+          this.frameStyle.shadow = !!e.target.checked;
+          this.applyFrameStyle();
+        });
+        document.getElementById('webmFpsSelect')?.addEventListener('change', (e) => {
+          this.frameStyle.fps = parseInt(e.target.value, 10) || 30;
+        });
+
+        // Batch / Classroom Triage Modal
+        document.getElementById('batchTriageBtn')?.addEventListener('click', () => this.openTriageModal());
+        document.getElementById('closeTriageModalBtn')?.addEventListener('click', () => document.getElementById('batchTriageModal')?.classList.add('hidden'));
+        document.getElementById('dismissTriageModalBtn')?.addEventListener('click', () => document.getElementById('batchTriageModal')?.classList.add('hidden'));
+        document.getElementById('triageAddFilesBtn')?.addEventListener('click', () => document.getElementById('triageFileInput')?.click());
+        document.getElementById('triageFileInput')?.addEventListener('change', (e) => {
+          if (e.target.files?.length) this.addTriageFiles(e.target.files);
+          e.target.value = '';
+        });
+        const triageDrop = document.getElementById('triageDropZone');
+        triageDrop?.addEventListener('click', () => document.getElementById('triageFileInput')?.click());
+        triageDrop?.addEventListener('dragover', (e) => { e.preventDefault(); triageDrop.classList.add('border-cyan-400'); });
+        triageDrop?.addEventListener('dragleave', () => triageDrop.classList.remove('border-cyan-400'));
+        triageDrop?.addEventListener('drop', (e) => {
+          e.preventDefault();
+          triageDrop.classList.remove('border-cyan-400');
+          if (e.dataTransfer?.files?.length) this.addTriageFiles(e.dataTransfer.files);
+        });
+        document.getElementById('triageSimThreshold')?.addEventListener('input', () => this.renderTriageMatrix());
+        document.querySelectorAll('.triage-sort').forEach(th => {
+          th.addEventListener('click', () => {
+            const key = th.dataset.sort;
+            if (this.triageSort.key === key) this.triageSort.dir *= -1;
+            else { this.triageSort.key = key; this.triageSort.dir = key === 'name' ? 1 : -1; }
+            this.renderTriageTable();
+          });
+        });
+        document.getElementById('triageExportJsonBtn')?.addEventListener('click', () => this.exportTriageReport('json'));
+        document.getElementById('triageExportMdBtn')?.addEventListener('click', () => this.exportTriageReport('md'));
 
         // Drawers & Modals
         this.toggleEventsDrawerBtn?.addEventListener('click', () => this.toggleEventsDrawer());
@@ -2400,6 +2886,7 @@
         // Update timeline UI
         this.timeScrubber.value = this.currentTime;
         this.currentTimeDisplay.textContent = this.formatTime(this.currentTime);
+        this.updateCaptionOverlay(this.currentTime);
 
         this.animationFrameId = requestAnimationFrame(this.tick);
       }
@@ -2410,6 +2897,7 @@
         this.currentTime = targetTime;
         this.timeScrubber.value = targetTime;
         this.currentTimeDisplay.textContent = this.formatTime(targetTime);
+        this.updateCaptionOverlay(targetTime);
 
         // Replay terminal buffer up to targetTime
         this.term.reset();
@@ -2761,69 +3249,162 @@
       /**
        * High-Resolution Snapshot Generator (.png)
        */
-      exportSnapshotPng() {
-        const buffer = this.term.buffer.active;
+      applyFrameStyle() {
+        const backdrop = document.getElementById('terminalFrameBackdrop');
+        const frame = document.getElementById('terminalWindowFrame');
+        const titlebar = document.getElementById('terminalWindowTitlebar');
+        const lights = document.getElementById('windowChromeLights');
+        const bgMap = {
+          none: 'transparent',
+          solid: '#0b1120',
+          ocean: 'linear-gradient(135deg, #0f172a 0%, #0369a1 50%, #06b6d4 100%)',
+          sunset: 'linear-gradient(135deg, #31102f 0%, #be123c 50%, #f59e0b 100%)',
+          slate: 'linear-gradient(135deg, #0f172a 0%, #334155 100%)',
+          cyber: 'linear-gradient(135deg, #090d16 0%, #4c1d95 50%, #0891b2 100%)'
+        };
+        if (backdrop) {
+          backdrop.style.background = bgMap[this.frameStyle.bg] || 'transparent';
+          backdrop.style.padding = `${this.frameStyle.padding}px`;
+        }
+        if (frame) {
+          frame.style.borderRadius = `${this.frameStyle.radius}px`;
+          frame.style.boxShadow = this.frameStyle.shadow ? '0 25px 50px -12px rgba(0,0,0,0.7)' : 'none';
+        }
+        if (titlebar) titlebar.classList.toggle('hidden', this.frameStyle.chrome === 'none');
+        if (lights) lights.classList.toggle('hidden', this.frameStyle.chrome !== 'macos');
+      }
+
+      getActiveCaption(time) {
+        if (!this.captionsEnabled || !this.events?.length) return '';
+        let active = null;
+        let nextTime = Infinity;
+        for (let i = 0; i < this.events.length; i++) {
+          const ev = this.events[i];
+          if (ev.type !== 'm') continue;
+          if (ev.time <= time) {
+            active = ev;
+          } else {
+            nextTime = ev.time;
+            break;
+          }
+        }
+        if (!active) return '';
+        if (time <= Math.min(nextTime, active.time + this.captionDuration)) {
+          return String(active.data || '').trim();
+        }
+        return '';
+      }
+
+      updateCaptionOverlay(time) {
+        if (!this.captionOverlay) return;
+        const text = this.getActiveCaption(time);
+        this.captionOverlay.classList.toggle('hidden', !text);
+        if (text) this.captionOverlay.textContent = text;
+      }
+
+      renderFramedCanvas(canvas, charW, charH, fontSize, time, dpr = 1) {
         const cols = this.term.cols;
         const rows = this.term.rows;
+        const pad = this.frameStyle.padding || 0;
+        const innerPadX = 20;
+        const innerPadY = 20;
+        const titleBarH = this.frameStyle.chrome === 'none' ? 0 : 36;
+        const winW = Math.round((cols * charW) + (innerPadX * 2));
+        const winH = Math.round((rows * charH) + (innerPadY * 2) + titleBarH);
+        const totalW = winW + pad * 2;
+        const totalH = winH + pad * 2;
 
-        const charW = 10;
-        const charH = 19;
-        const padX = 28;
-        const padY = 32;
-        const titleBarH = 40;
-
-        const dpr = window.devicePixelRatio || 1;
-        const baseWidth = Math.round((cols * charW) + (padX * 2));
-        const baseHeight = Math.round((rows * charH) + (padY * 2) + titleBarH);
-
-        const canvas = document.createElement('canvas');
-        canvas.width = baseWidth * dpr;
-        canvas.height = baseHeight * dpr;
-
+        canvas.width = totalW * dpr;
+        canvas.height = totalH * dpr;
         const ctx = canvas.getContext('2d');
         ctx.scale(dpr, dpr);
 
-        // Terminal background & outer shadow
+        // Outer backdrop
+        const bg = this.frameStyle.bg;
+        if (bg === 'solid') {
+          ctx.fillStyle = '#0b1120';
+          ctx.fillRect(0, 0, totalW, totalH);
+        } else if (bg && bg !== 'none') {
+          const grad = ctx.createLinearGradient(0, 0, totalW, totalH);
+          const stops = {
+            ocean: ['#0f172a', '#0369a1', '#06b6d4'],
+            sunset: ['#31102f', '#be123c', '#f59e0b'],
+            slate: ['#0f172a', '#334155'],
+            cyber: ['#090d16', '#4c1d95', '#0891b2']
+          }[bg] || ['#0f172a', '#1e293b'];
+          stops.forEach((c, idx) => grad.addColorStop(idx / Math.max(1, stops.length - 1), c));
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, totalW, totalH);
+        }
+
         const theme = this.term.options.theme || this.themes['tokyo-night'];
+        const rad = this.frameStyle.radius ?? 12;
+
+        ctx.save();
+        if (this.frameStyle.shadow && pad > 0) {
+          ctx.shadowColor = 'rgba(0,0,0,0.65)';
+          ctx.shadowBlur = 24;
+          ctx.shadowOffsetY = 10;
+        }
         ctx.fillStyle = theme.background || '#1a1b26';
         ctx.beginPath();
-        if (typeof ctx.roundRect === 'function') {
-          ctx.roundRect(0, 0, baseWidth, baseHeight, 14);
-        } else {
-          ctx.rect(0, 0, baseWidth, baseHeight);
-        }
+        if (typeof ctx.roundRect === 'function') ctx.roundRect(pad, pad, winW, winH, rad);
+        else ctx.rect(pad, pad, winW, winH);
         ctx.fill();
+        ctx.restore();
 
-        // Titlebar Background
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
-        ctx.beginPath();
-        if (typeof ctx.roundRect === 'function') {
-          ctx.roundRect(0, 0, baseWidth, titleBarH, [14, 14, 0, 0]);
-        } else {
-          ctx.rect(0, 0, baseWidth, titleBarH);
-        }
-        ctx.fill();
-
-        // Traffic lights
-        const lights = ['#ef4444', '#f59e0b', '#10b981'];
-        lights.forEach((col, idx) => {
+        if (titleBarH > 0) {
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
           ctx.beginPath();
-          ctx.arc(20 + (idx * 16), titleBarH / 2, 5, 0, Math.PI * 2);
-          ctx.fillStyle = col;
+          if (typeof ctx.roundRect === 'function') ctx.roundRect(pad, pad, winW, titleBarH, [rad, rad, 0, 0]);
+          else ctx.rect(pad, pad, winW, titleBarH);
           ctx.fill();
-        });
 
-        // Titlebar Title
-        ctx.font = '500 12px "Fira Code", monospace';
-        ctx.fillStyle = '#94a3b8';
-        const titleStr = this.header.title || 'Terminal Snapshot';
-        ctx.fillText(titleStr.slice(0, 45), 75, 25);
+          if (this.frameStyle.chrome === 'macos') {
+            ['#ef4444', '#f59e0b', '#10b981'].forEach((col, idx) => {
+              ctx.beginPath();
+              ctx.arc(pad + 18 + (idx * 15), pad + titleBarH / 2, 5, 0, Math.PI * 2);
+              ctx.fillStyle = col;
+              ctx.fill();
+            });
+          }
+          ctx.font = '500 12px "Fira Code", monospace';
+          ctx.fillStyle = '#94a3b8';
+          const titleStr = this.header.title || 'Terminal Session';
+          const titleX = this.frameStyle.chrome === 'macos' ? pad + 68 : pad + 16;
+          ctx.fillText(titleStr.slice(0, 48), titleX, pad + 22);
+        }
 
-        // Render buffer text & colors using shared helper
         const fontFamily = this.term.options.fontFamily || '"Fira Code", monospace';
-        this.drawTerminalBufferToCanvas(ctx, padX, padY + titleBarH, charW, charH, theme, `14px ${fontFamily}`);
+        this.drawTerminalBufferToCanvas(ctx, pad + innerPadX, pad + titleBarH + innerPadY, charW, charH, theme, `${fontSize}px ${fontFamily}`);
 
-        // Download PNG
+        // Bake active caption if enabled
+        const caption = this.getActiveCaption(time);
+        if (caption) {
+          ctx.font = '600 13px Inter, sans-serif';
+          const textW = Math.min(winW - 40, ctx.measureText(caption).width + 28);
+          const boxX = pad + (winW - textW) / 2;
+          const boxY = pad + winH - 36;
+          ctx.fillStyle = 'rgba(2, 6, 23, 0.9)';
+          ctx.strokeStyle = 'rgba(34, 211, 238, 0.55)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          if (typeof ctx.roundRect === 'function') ctx.roundRect(boxX, boxY, textW, 26, 6);
+          else ctx.rect(boxX, boxY, textW, 26);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#f8fafc';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(caption.slice(0, 80), pad + winW / 2, boxY + 13);
+          ctx.textAlign = 'left';
+        }
+      }
+
+      exportSnapshotPng() {
+        const dpr = window.devicePixelRatio || 1;
+        const canvas = document.createElement('canvas');
+        this.renderFramedCanvas(canvas, 10, 19, 14, this.currentTime, dpr);
         canvas.toBlob((blob) => {
           if (!blob) return;
           this.triggerBlobDownload(blob, `terminal-snapshot-${Math.round(this.currentTime)}s.png`);
@@ -2930,6 +3511,7 @@
         this.pause();
         this._gifCancelled = false;
 
+        if (this.renderProgressTitle) this.renderProgressTitle.textContent = 'Rendering Animated GIF';
         this.gifProgressOverlay.classList.remove('hidden');
         this.gifProgressBar.style.width = '10%';
         this.gifProgressText.textContent = `Preparing frames from ${this.formatTime(startT)} to ${this.formatTime(endT)}...`;
@@ -2941,21 +3523,11 @@
 
         try {
           const offCanvas = document.createElement('canvas');
-          const cols = this.term.cols;
-          const rows = this.term.rows;
-          const charW = 9;
-          const charH = 17;
-          offCanvas.width = (cols * charW) + 20;
-          offCanvas.height = (rows * charH) + 20;
-          const offCtx = offCanvas.getContext('2d');
-          if (!offCtx) throw new Error('Could not create 2D offscreen canvas context');
-
-          const theme = this.term.options.theme || this.themes['tokyo-night'];
-          const fontFamily = this.term.options.fontFamily || '"Fira Code", monospace';
 
           for (let f = 0; f < totalFrames; f++) {
             if (this._gifCancelled) {
               finishGifExport();
+              this.gifProgressOverlay.classList.add('hidden');
               this.seek(origTime);
               if (wasPlaying) this.play();
               this.showToast('GIF export cancelled', 'xmark');
@@ -2963,11 +3535,9 @@
             }
             const frameTime = startT + (f * step);
             this.seek(frameTime);
-            await new Promise(r => this.term.write('', r)); // Wait for xterm write queue flush
+            await new Promise(r => this.term.write('', r));
 
-            offCtx.fillStyle = theme.background || '#1a1b26';
-            offCtx.fillRect(0, 0, offCanvas.width, offCanvas.height);
-            this.drawTerminalBufferToCanvas(offCtx, 10, 10, charW, charH, theme, `13px ${fontFamily}`);
+            this.renderFramedCanvas(offCanvas, 9, 17, 13, frameTime, 1);
 
             frameImages.push(offCanvas.toDataURL('image/png'));
             const pct = Math.round(((f + 1) / totalFrames) * 60);
@@ -3017,6 +3587,90 @@
           this.gifProgressOverlay.classList.add('hidden');
           this.seek(origTime);
           this.showToast('GIF export failed: ' + err.message, 'triangle-exclamation');
+        }
+      }
+
+      async exportWebmVideo() {
+        if (this._isExportingWebm) return;
+        if (typeof MediaRecorder === 'undefined') {
+          this.showToast('MediaRecorder is not supported in this browser', 'triangle-exclamation');
+          return;
+        }
+        const startT = (this.loopA !== null) ? this.loopA : 0;
+        const endT = (this.loopB !== null) ? this.loopB : this.totalDuration;
+        if (endT <= startT) {
+          this.showToast('Invalid range for WebM export', 'triangle-exclamation');
+          return;
+        }
+
+        this._isExportingWebm = true;
+        this._webmCancelled = false;
+        if (this.webmExportBtn) this.webmExportBtn.disabled = true;
+
+        const wasPlaying = this.isPlaying;
+        const origTime = this.currentTime;
+        this.pause();
+
+        const fps = this.frameStyle.fps || 30;
+        const speed = this.playbackRate || 1.0;
+        const realDurationMs = ((endT - startT) / speed) * 1000;
+
+        if (this.renderProgressTitle) this.renderProgressTitle.textContent = `Recording WebM Video (${fps} FPS)`;
+        this.gifProgressOverlay.classList.remove('hidden');
+        this.gifProgressBar.style.width = '2%';
+        this.gifProgressText.textContent = `Recording ${this.formatTime(startT)} → ${this.formatTime(endT)}...`;
+
+        try {
+          const canvas = document.createElement('canvas');
+          this.renderFramedCanvas(canvas, 10, 19, 14, startT, 1);
+
+          const mimeTypes = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+          const mimeType = mimeTypes.find(m => MediaRecorder.isTypeSupported(m)) || '';
+          const stream = canvas.captureStream(fps);
+          const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+          const chunks = [];
+          recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+
+          const stopped = new Promise(resolve => { recorder.onstop = resolve; });
+          recorder.start(100);
+
+          const t0 = performance.now();
+          while (true) {
+            if (this._webmCancelled) break;
+            const elapsedMs = performance.now() - t0;
+            const simTime = startT + (elapsedMs / 1000) * speed;
+            if (simTime > endT) break;
+
+            this.seek(simTime);
+            await new Promise(r => this.term.write('', r));
+            this.renderFramedCanvas(canvas, 10, 19, 14, simTime, 1);
+
+            const pct = Math.min(99, Math.round((elapsedMs / Math.max(100, realDurationMs)) * 100));
+            this.gifProgressBar.style.width = `${pct}%`;
+            this.gifProgressText.textContent = `Recording ${this.formatTime(simTime)} / ${this.formatTime(endT)} (${pct}%)`;
+            await new Promise(r => setTimeout(r, Math.max(10, Math.floor(1000 / fps))));
+          }
+
+          recorder.stop();
+          await stopped;
+          this.gifProgressOverlay.classList.add('hidden');
+          this.seek(origTime);
+          if (wasPlaying) this.play();
+
+          if (this._webmCancelled) {
+            this.showToast('WebM export cancelled', 'xmark');
+          } else {
+            const blob = new Blob(chunks, { type: mimeType || 'video/webm' });
+            this.triggerBlobDownload(blob, `terminal-${Math.round(startT)}s-${Math.round(endT)}s.webm`);
+            this.showToast('WebM video exported!', 'video');
+          }
+        } catch (err) {
+          this.gifProgressOverlay.classList.add('hidden');
+          this.seek(origTime);
+          this.showToast('WebM export failed: ' + err.message, 'triangle-exclamation');
+        } finally {
+          this._isExportingWebm = false;
+          if (this.webmExportBtn) this.webmExportBtn.disabled = false;
         }
       }
 
@@ -3162,6 +3816,152 @@
         modal.classList.remove('hidden');
       }
 
+      openTriageModal() {
+        document.getElementById('batchTriageModal')?.classList.remove('hidden');
+      }
+
+      async addTriageFiles(fileList) {
+        const files = Array.from(fileList || []);
+        for (const f of files) {
+          try {
+            const text = await f.text();
+            const parsed = parseCastText(text);
+            const audit = runCastIntegrityAudit(parsed.header, parsed.events);
+            const dur = parsed.events.length ? parsed.events[parsed.events.length - 1].time : 0;
+            const topFlagObj = audit.checks.find(c => c.status === 'fail') || audit.checks.find(c => c.status === 'warn');
+            this.triageItems.push({
+              name: f.name,
+              header: parsed.header,
+              events: parsed.events,
+              duration: dur,
+              audit,
+              topFlag: topFlagObj ? `${topFlagObj.title}: ${topFlagObj.summary}` : 'Clean'
+            });
+          } catch (err) {
+            this.showToast(`Skipped ${f.name}: ${err.message}`, 'triangle-exclamation');
+          }
+        }
+        const cnt = document.getElementById('triageFileCount');
+        if (cnt) cnt.textContent = `${this.triageItems.length} file(s) loaded`;
+        this.renderTriageTable();
+        this.renderTriageMatrix();
+      }
+
+      renderTriageTable() {
+        const tbody = document.getElementById('triageTableBody');
+        if (!tbody) return;
+        if (this.triageItems.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-slate-500 font-sans">No files loaded yet.</td></tr>';
+          return;
+        }
+        const { key, dir } = this.triageSort;
+        const sorted = [...this.triageItems].sort((a, b) => {
+          if (key === 'name') return a.name.localeCompare(b.name) * dir;
+          if (key === 'duration') return (a.duration - b.duration) * dir;
+          if (key === 'events') return (a.events.length - b.events.length) * dir;
+          return (a.audit.summary.fail - b.audit.summary.fail || a.audit.summary.warn - b.audit.summary.warn) * dir;
+        });
+        tbody.innerHTML = sorted.map(item => {
+          const s = item.audit.summary;
+          return `<tr class="hover:bg-slate-900/60">
+            <td class="py-2 px-3 text-slate-200 font-semibold">${this.escapeHtml(item.name)}</td>
+            <td class="py-2 px-3 text-slate-300">${this.formatTime(item.duration)}</td>
+            <td class="py-2 px-3 text-slate-400">${item.events.length}</td>
+            <td class="py-2 px-3">
+              <span class="text-emerald-400">${s.pass}P</span> /
+              <span class="text-amber-400">${s.warn}W</span> /
+              <span class="text-rose-400">${s.fail}F</span>
+            </td>
+            <td class="py-2 px-3 text-slate-400 truncate max-w-xs">${this.escapeHtml(item.topFlag)}</td>
+          </tr>`;
+        }).join('');
+      }
+
+      renderTriageMatrix() {
+        const container = document.getElementById('triageMatrixContainer');
+        if (!container) return;
+        const n = this.triageItems.length;
+        if (n < 2) {
+          container.innerHTML = 'Load at least 2 .cast files to compute pairwise similarity.';
+          return;
+        }
+        const threshold = parseInt(document.getElementById('triageSimThreshold')?.value, 10) || 75;
+        const table = document.createElement('table');
+        table.className = 'w-full text-left border-collapse text-[11px] font-mono-term';
+        let html = '<thead><tr><th class="p-1.5 text-slate-400">Cast</th>';
+        for (let j = 0; j < n; j++) html += `<th class="p-1.5 text-slate-300 truncate max-w-[110px]">${this.escapeHtml(this.triageItems[j].name)}</th>`;
+        html += '</tr></thead><tbody>';
+
+        const pairs = [];
+        for (let i = 0; i < n; i++) {
+          html += `<tr><td class="p-1.5 text-slate-300 font-semibold truncate max-w-[130px]">${this.escapeHtml(this.triageItems[i].name)}</td>`;
+          for (let j = 0; j < n; j++) {
+            if (i === j) {
+              html += '<td class="p-1.5 text-slate-600">—</td>';
+            } else if (j < i) {
+              html += '<td class="p-1.5 text-slate-600">·</td>';
+            } else {
+              const diff = computeForensicDiff(this.triageItems[i], this.triageItems[j]);
+              const setA = new Set(diff.metaA.cmds);
+              const setB = new Set(diff.metaB.cmds);
+              const inter = [...setA].filter(x => setB.has(x)).length;
+              const union = new Set([...setA, ...setB]).size || 1;
+              const jaccard = Math.round((inter / union) * 100);
+              const score = Math.round((diff.timingSimilarity * 0.5) + (jaccard * 0.3) + (Math.min(100, diff.sharedArtifacts.length * 25) * 0.2));
+              pairs.push({ i, j, score, diff, jaccard });
+              const cls = score >= threshold
+                ? (score >= 90 ? 'bg-rose-950/70 text-rose-300 border border-rose-700/60 font-bold cursor-pointer' : 'bg-amber-950/70 text-amber-300 border border-amber-700/60 font-semibold cursor-pointer')
+                : 'text-slate-400 cursor-pointer hover:bg-slate-800';
+              html += `<td class="p-1.5 rounded ${cls}" data-pair="${i}:${j}" title="Timing ${diff.timingSimilarity}%, Cmd Jaccard ${jaccard}%, Artifacts ${diff.sharedArtifacts.length}">${score}%</td>`;
+            }
+          }
+          html += '</tr>';
+        }
+        html += '</tbody>';
+        table.innerHTML = html;
+        container.innerHTML = '';
+        container.appendChild(table);
+
+        container.querySelectorAll('[data-pair]').forEach(cell => {
+          cell.addEventListener('click', () => {
+            const [i, j] = cell.dataset.pair.split(':').map(Number);
+            const a = this.triageItems[i];
+            const b = this.triageItems[j];
+            if (!a || !b || !this.editor) return;
+            document.getElementById('batchTriageModal')?.classList.add('hidden');
+            this.editor.header = JSON.parse(JSON.stringify(a.header));
+            this.editor.events = a.events.map(e => ({ time: e.time, type: e.type, data: e.data }));
+            this.editor.secondCast = { name: b.name, header: b.header, events: b.events };
+            this.editor.openCompareModal();
+            this.editor.setCompareTab('forensic');
+          });
+        });
+      }
+
+      exportTriageReport(fmt = 'json') {
+        if (this.triageItems.length === 0) {
+          this.showToast('Load files into Batch Triage first', 'triangle-exclamation');
+          return;
+        }
+        const summary = this.triageItems.map(it => ({
+          filename: it.name,
+          duration: roundTimestamp(it.duration),
+          events: it.events.length,
+          audit: it.audit.summary,
+          topFlag: it.topFlag
+        }));
+        if (fmt === 'json') {
+          const blob = new Blob([JSON.stringify({ generatedAt: new Date().toISOString(), files: summary }, null, 2)], { type: 'application/json' });
+          this.triggerBlobDownload(blob, 'triage-report.json');
+        } else {
+          const lines = ['# Batch / Classroom Triage Report', '', '| Filename | Duration | Events | Pass / Warn / Fail | Top Flag |', '| --- | --- | --- | --- | --- |'];
+          summary.forEach(s => lines.push(`| ${s.filename} | ${this.formatTime(s.duration)} | ${s.events} | ${s.audit.pass} / ${s.audit.warn} / ${s.audit.fail} | ${s.topFlag} |`));
+          const blob = new Blob([lines.join('\n') + '\n'], { type: 'text/markdown' });
+          this.triggerBlobDownload(blob, 'triage-report.md');
+        }
+        this.showToast(`Exported triage-report.${fmt}`, 'download');
+      }
+
       /**
        * Clipboard & Transcript Generation
        */
@@ -3251,7 +4051,37 @@
           bodyContent = chunks.join('');
         }
 
-        if (format === 'md') {
+        if (format === 'sh') {
+          const skipErr = !!document.getElementById('exportOptSkipErrors')?.checked;
+          const blocks = extractCommandBlocks(this.events, this.editor?.promptRegexInput?.value, this.editor?.errorPatternInput?.value);
+          const lines = ['#!/usr/bin/env bash', `# ${title}`, ''];
+          for (const b of blocks) {
+            if (skipErr && b.hasError) continue;
+            if (includeTimestamps) lines.push(`# [${this.formatTime(b.startTime)}]`);
+            lines.push(b.command);
+          }
+          return lines.join('\n') + '\n';
+        } else if (format === 'lab') {
+          const blocks = extractCommandBlocks(this.events, this.editor?.promptRegexInput?.value, this.editor?.errorPatternInput?.value);
+          const parts = [
+            `# ${title} — Lab Report`,
+            '',
+            `- **Duration:** ${this.formatTime(this.totalDuration)}`,
+            `- **Dimensions:** ${this.header.width || 80}x${this.header.height || 24}`,
+            `- **Commands:** ${blocks.length}`,
+            ''
+          ];
+          for (const b of blocks) {
+            const out = (b.textAccum || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').trimEnd();
+            parts.push(`<details>`);
+            parts.push(`<summary><code>$ ${this.escapeHtml(b.command)}</code> (${this.formatTime(b.startTime)})</summary>\n`);
+            parts.push('```text');
+            parts.push(out || '(no output)');
+            parts.push('```\n');
+            parts.push(`</details>\n`);
+          }
+          return parts.join('\n');
+        } else if (format === 'md') {
           const fence = bodyContent.includes('```') ? '````' : '```';
           return `# ${title}\n\n*Recorded Duration: ${this.formatTime(this.totalDuration)}*\n\n### Terminal Output Transcript\n\n${fence}${codeLang}\n${bodyContent.trimEnd()}\n${fence}\n`;
         } else if (format === 'html') {
@@ -3262,6 +4092,11 @@
       }
 
       copyTranscriptToClipboard() {
+        const format = document.querySelector('input[name="exportFormat"]:checked')?.value || 'md';
+        if (format === 'webm') {
+          this.showToast('WebM is a binary video format — click Download instead', 'triangle-exclamation');
+          return;
+        }
         const text = this.generateTranscript();
         this.copyToClipboard(text);
         this.exportModal.classList.add('hidden');
@@ -3270,14 +4105,21 @@
 
       downloadTranscript() {
         const format = document.querySelector('input[name="exportFormat"]:checked')?.value || 'md';
+        if (format === 'webm') {
+          this.exportModal.classList.add('hidden');
+          this.exportWebmVideo();
+          return;
+        }
         const content = this.generateTranscript();
-        const ext = format === 'md' ? 'md' : (format === 'html' ? 'html' : 'txt');
+        const extMap = { md: 'md', lab: 'md', sh: 'sh', html: 'html', txt: 'txt' };
+        const ext = extMap[format] || 'txt';
         const mime = format === 'html' ? 'text/html' : 'text/plain';
 
         const blob = new Blob([content], { type: mime });
-        this.triggerBlobDownload(blob, `terminal-transcript.${ext}`);
+        const fname = format === 'sh' ? 'commands.sh' : (format === 'lab' ? 'lab-report.md' : `terminal-transcript.${ext}`);
+        this.triggerBlobDownload(blob, fname);
         this.exportModal.classList.add('hidden');
-        this.showToast(`Downloaded transcript (.${ext})`, 'download');
+        this.showToast(`Downloaded ${fname}`, 'download');
       }
 
       generateStandalonePlayerHtml() {
@@ -3311,7 +4153,9 @@
       <div class="lights"><div class="dot" style="background:#ef4444"></div><div class="dot" style="background:#f59e0b"></div><div class="dot" style="background:#10b981"></div></div>
       <span style="font-size:12px;color:#94a3b8">${title}</span>
     </div>
-    <div id="term"></div>
+    <div id="term" style="position:relative">
+      <div id="cap" style="display:none;position:absolute;bottom:10px;left:50%;transform:translateX(-50%);background:rgba(2,6,23,0.9);border:1px solid rgba(34,211,238,0.5);color:#f8fafc;padding:4px 12px;border-radius:6px;font-size:12px;pointer-events:none;z-index:10"></div>
+    </div>
     <div class="ctrls">
       <button id="pBtn">Play</button>
       <input type="range" id="scrb" min="0" max="100" value="0" step="0.1">
@@ -3337,9 +4181,25 @@
     scrb.max = dur;
 
     function fmt(s) { const m = Math.floor(s/60); return String(m).padStart(2,'0') + ':' + String(Math.floor(s%60)).padStart(2,'0'); }
+    const capEl = document.getElementById('cap');
+    function updateCap(t) {
+      if (!capEl) return;
+      let active = null, nextT = Infinity;
+      for (let i = 0; i < events.length; i++) {
+        if (events[i].type !== 'm') continue;
+        if (events[i].time <= t) active = events[i];
+        else { nextT = events[i].time; break; }
+      }
+      if (active && t <= Math.min(nextT, active.time + 4.0) && String(active.data || '').trim()) {
+        capEl.style.display = 'block';
+        capEl.textContent = String(active.data).trim();
+      } else {
+        capEl.style.display = 'none';
+      }
+    }
     function seekTo(t) {
       t = Math.max(0, Math.min(dur, t));
-      curT = t; scrb.value = t; tm.textContent = fmt(t);
+      curT = t; scrb.value = t; tm.textContent = fmt(t); updateCap(t);
       term.reset();
       term.resize(initCols, initRows);
       curIdx = 0;
@@ -3364,6 +4224,7 @@
       curT += (now - lastT) / 1000;
       lastT = now;
       if (curT >= dur) { curT = dur; playing = false; pBtn.textContent = 'Play'; }
+      updateCap(curT);
       while (curIdx < events.length && events[curIdx].time <= curT) {
         const ev = events[curIdx];
         if (ev.type === 'o') term.write(ev.data);
@@ -3656,6 +4517,7 @@
         this.cmpOrigTerm = null;
         this.cmpEditTerm = null;
         this.secondCast = null;
+        this.stitchClips = [];
         this.spliceTerm = null;
         this.spliceTimers = [];
         this.lastSpliceConfig = null;
@@ -3707,6 +4569,23 @@
         this.undoBtn?.addEventListener('click', () => this.undo());
         this.redoBtn?.addEventListener('click', () => this.redo());
         document.getElementById('editorCompareBtn')?.addEventListener('click', () => this.openCompareModal());
+        document.getElementById('editorStitchBtn')?.addEventListener('click', () => this.openStitchModal());
+        document.getElementById('closeStitchModalBtn')?.addEventListener('click', () => document.getElementById('stitchModal')?.classList.add('hidden'));
+        document.getElementById('cancelStitchModalBtn')?.addEventListener('click', () => document.getElementById('stitchModal')?.classList.add('hidden'));
+        document.getElementById('stitchAddFilesBtn')?.addEventListener('click', () => document.getElementById('stitchFileInput')?.click());
+        document.getElementById('stitchFileInput')?.addEventListener('change', (e) => {
+          if (e.target.files?.length) this.addStitchFiles(e.target.files);
+          e.target.value = '';
+        });
+        document.getElementById('stitchAddCurrentBtn')?.addEventListener('click', () => {
+          this.stitchClips.push({
+            name: this.header.title || 'current-editor.cast',
+            header: JSON.parse(JSON.stringify(this.header)),
+            events: this.events.map(e => ({ time: e.time, type: e.type, data: e.data }))
+          });
+          this.renderStitchClips();
+        });
+        document.getElementById('applyStitchBtn')?.addEventListener('click', () => this.applyStitch());
         document.getElementById('editorResetBtn')?.addEventListener('click', () => {
           this.pushUndo();
           this.header = JSON.parse(JSON.stringify(this.originalHeader || { version: 2, width: 80, height: 24 }));
@@ -4572,100 +5451,93 @@
       }
 
       parseCommandBlocks(events = this.events, promptPatternStr = null, errorPatternStr = null) {
-        const defaultPrompt = String.raw`(?:┌──\([^\n]*\)\-\[[^\]]*\]\s*(?:\r?\n)?└─[$#]|[$#❯➜%])\s*`;
-        let promptRx;
-        try {
-          promptRx = new RegExp((promptPatternStr ?? this.promptRegexInput?.value) || defaultPrompt);
-        } catch {
-          promptRx = new RegExp(defaultPrompt);
-        }
+        return extractCommandBlocks(
+          events,
+          promptPatternStr ?? this.promptRegexInput?.value,
+          errorPatternStr ?? this.errorPatternInput?.value
+        );
+      }
 
-        const errStr = (errorPatternStr ?? this.errorPatternInput?.value) || 'command not found';
-        let errorRx = null;
-        if (errStr.trim()) {
+      openStitchModal() {
+        document.getElementById('stitchModal')?.classList.remove('hidden');
+        this.renderStitchClips();
+      }
+
+      async addStitchFiles(fileList) {
+        for (const f of Array.from(fileList || [])) {
           try {
-            errorRx = new RegExp(errStr, 'i');
-          } catch {
-            errorRx = null;
+            const parsed = parseCastText(await f.text());
+            this.stitchClips.push({ name: f.name, header: parsed.header, events: parsed.events });
+          } catch (err) {
+            this.player.showToast(`Skipped ${f.name}: ${err.message}`, 'triangle-exclamation');
           }
         }
+        this.renderStitchClips();
+      }
 
-        const blocks = [];
-        let buf = '';
-        let pendingPromptStartIdx = null;
-        let currentBlock = null;
-        let blockId = 1;
-
-        for (let i = 0; i < events.length; i++) {
-          const ev = events[i];
-          if (ev.type !== 'o') {
-            if (currentBlock && pendingPromptStartIdx === null) currentBlock.endIdx = i;
-            continue;
-          }
-
-          const clean = stripAnsi(ev.data);
-          buf += clean;
-          if (buf.length > 4096) buf = buf.slice(-2048);
-
-          // Track the event index where the next prompt line first appears
-          if (pendingPromptStartIdx === null) {
-            const linesNow = buf.replace(/\r/g, '').split('\n');
-            const curLine = linesNow[linesNow.length - 1] || '';
-            if (promptRx.test(curLine)) {
-              pendingPromptStartIdx = i;
-            }
-          }
-
-          if ((ev.data.includes('\r') || ev.data.includes('\n')) && buf.trim()) {
-            const lines = buf.replace(/\r/g, '').split('\n');
-            const lastNonEmpty = [...lines].reverse().find(l => l.trim().length > 0) || '';
-            const m = promptRx.exec(lastNonEmpty);
-            if (m) {
-              const afterPrompt = lastNonEmpty.slice(m.index + m[0].length).trim();
-              const blkStart = pendingPromptStartIdx !== null ? pendingPromptStartIdx : i;
-              if (afterPrompt.length > 0) {
-                if (currentBlock) {
-                  currentBlock.endIdx = Math.max(currentBlock.startIdx, blkStart - 1);
-                  currentBlock.endTime = events[currentBlock.endIdx].time;
-                  currentBlock.duration = Math.max(0, currentBlock.endTime - currentBlock.startTime);
-                  blocks.push(currentBlock);
-                }
-                currentBlock = {
-                  id: blockId++,
-                  startIdx: blkStart,
-                  endIdx: i,
-                  startTime: events[blkStart].time,
-                  endTime: ev.time,
-                  duration: Math.max(0, ev.time - events[blkStart].time),
-                  command: afterPrompt.slice(0, 80),
-                  hasError: false,
-                  textAccum: ''
-                };
-              }
-            }
-            buf = '';
-            pendingPromptStartIdx = null;
-          }
-
-          if (currentBlock && pendingPromptStartIdx === null) {
-            currentBlock.endIdx = i;
-            currentBlock.endTime = ev.time;
-            currentBlock.duration = Math.max(0, currentBlock.endTime - currentBlock.startTime);
-            currentBlock.textAccum += clean;
-            if (errorRx && errorRx.test(currentBlock.textAccum)) {
-              currentBlock.hasError = true;
-            }
-          }
+      renderStitchClips() {
+        const list = document.getElementById('stitchClipsList');
+        const cnt = document.getElementById('stitchClipCount');
+        if (cnt) cnt.textContent = `${this.stitchClips.length} clip(s)`;
+        if (!list) return;
+        if (this.stitchClips.length === 0) {
+          list.innerHTML = '<div class="text-center py-6 text-slate-500">Add 2 or more clips to stitch together.</div>';
+          return;
         }
+        list.innerHTML = '';
+        this.stitchClips.forEach((c, idx) => {
+          const w = c.header?.term?.cols || c.header?.width || 80;
+          const h = c.header?.term?.rows || c.header?.height || 24;
+          const dur = c.events.length ? c.events[c.events.length - 1].time : 0;
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between gap-2 p-2 rounded bg-slate-900 border border-slate-800 font-mono-term text-[11px]';
+          row.innerHTML = `
+            <span class="truncate text-slate-200">#${idx + 1} ${this.player.escapeHtml(c.name)} <span class="text-slate-400">(${w}x${h}, ${this.player.formatTime(dur)}, ${c.events.length} ev)</span></span>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" class="st-up px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300" title="Move Up">↑</button>
+              <button type="button" class="st-dn px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300" title="Move Down">↓</button>
+              <button type="button" class="st-rm px-1.5 py-0.5 rounded bg-rose-950/70 hover:bg-rose-900 text-rose-300" title="Remove">✕</button>
+            </div>`;
+          row.querySelector('.st-up').addEventListener('click', () => {
+            if (idx > 0) {
+              [this.stitchClips[idx - 1], this.stitchClips[idx]] = [this.stitchClips[idx], this.stitchClips[idx - 1]];
+              this.renderStitchClips();
+            }
+          });
+          row.querySelector('.st-dn').addEventListener('click', () => {
+            if (idx < this.stitchClips.length - 1) {
+              [this.stitchClips[idx + 1], this.stitchClips[idx]] = [this.stitchClips[idx], this.stitchClips[idx + 1]];
+              this.renderStitchClips();
+            }
+          });
+          row.querySelector('.st-rm').addEventListener('click', () => {
+            this.stitchClips.splice(idx, 1);
+            this.renderStitchClips();
+          });
+          list.appendChild(row);
+        });
+      }
 
-        if (currentBlock) {
-          currentBlock.endIdx = events.length - 1;
-          currentBlock.endTime = events[currentBlock.endIdx].time;
-          currentBlock.duration = Math.max(0, currentBlock.endTime - currentBlock.startTime);
-          blocks.push(currentBlock);
+      applyStitch() {
+        if (this.stitchClips.length < 2) {
+          this.player.showToast('Add at least 2 clips to merge', 'triangle-exclamation');
+          return;
         }
+        const insertClear = !!document.getElementById('stitchOptClear')?.checked;
+        const insertMarkers = !!document.getElementById('stitchOptMarkers')?.checked;
+        const gapSec = parseFloat(document.getElementById('stitchOptGap')?.value) || 0;
 
-        return blocks;
+        this.pushUndo();
+        const res = stitchCasts(this.stitchClips, { insertClear, gapSec, insertMarkers });
+        this.header = res.header;
+        this.events = res.events;
+        this.page = 1;
+        this.markDirty();
+        this.renderHeaderInputs();
+        this.renderCurrentView();
+        this.updateStats();
+        document.getElementById('stitchModal')?.classList.add('hidden');
+        this.player.showToast(`Stitched ${this.stitchClips.length} clips (${this.events.length} events)`, 'object-group');
       }
 
       renderCommandBlocks() {
