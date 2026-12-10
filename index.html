@@ -1,0 +1,2384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CastStudio — Pro Asciinema Player & Editor</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- xterm.js CSS and JS (Standard jsDelivr UMD distribution) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.css">
+  <script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.8.0/lib/xterm-addon-fit.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xterm-addon-web-links@0.9.0/lib/xterm-addon-web-links.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xterm-addon-search@0.13.0/lib/xterm-addon-search.js"></script>
+  
+  <!-- gifshot for in-browser animated GIF export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gifshot/0.4.5/gifshot.min.js"></script>
+  
+  <!-- Google Fonts: Inter & Developer Monospace Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Source+Code+Pro:wght@400;500&family=Ubuntu+Mono:wght@400;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    .font-mono-term {
+      font-family: 'Fira Code', 'JetBrains Mono', 'Source Code Pro', monospace;
+    }
+    /* Custom Scrubber Styling */
+    input[type=range].scrubber {
+      -webkit-appearance: none;
+      background: transparent;
+    }
+    input[type=range].scrubber::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      height: 14px;
+      width: 14px;
+      border-radius: 9999px;
+      background: #38bdf8;
+      cursor: pointer;
+      margin-top: -4px;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.7);
+      transition: transform 0.1s ease;
+    }
+    input[type=range].scrubber::-webkit-slider-thumb:hover {
+      transform: scale(1.25);
+    }
+    input[type=range].scrubber::-webkit-slider-runnable-track {
+      width: 100%;
+      height: 6px;
+      cursor: pointer;
+      background: #334155;
+      border-radius: 9999px;
+    }
+    /* Tiny Volume Slider */
+    input[type=range].vol-slider {
+      -webkit-appearance: none;
+      background: #334155;
+      height: 4px;
+      border-radius: 9999px;
+      outline: none;
+    }
+    input[type=range].vol-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      height: 10px;
+      width: 10px;
+      border-radius: 9999px;
+      background: #38bdf8;
+      cursor: pointer;
+    }
+    /* Terminal Scrollbar */
+    .xterm-viewport::-webkit-scrollbar {
+      width: 8px;
+    }
+    .xterm-viewport::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    .xterm-viewport::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 4px;
+    }
+    .xterm-viewport::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col selection:bg-cyan-500/30 selection:text-cyan-200">
+
+  <!-- TOP HEADER -->
+  <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur px-4 py-2.5 flex items-center justify-between shrink-0 z-30">
+    <div class="flex items-center gap-3 min-w-0 shrink-0">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+        <i class="fa-solid fa-terminal text-white text-sm"></i>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="font-bold tracking-tight text-white text-sm">CastStudio</span>
+          <span class="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-cyan-950 text-cyan-400 border border-cyan-800/60">PRO</span>
+        </div>
+        <p class="text-[11px] text-slate-400 hidden sm:block">Asciinema player, trimmer & export studio</p>
+      </div>
+    </div>
+
+    <!-- Center Samples & Actions -->
+    <div class="flex items-center gap-2">
+      <!-- Sample dropdown -->
+      <div class="relative">
+        <select id="sampleSelect" class="bg-slate-800 border border-slate-700 hover:border-slate-600 text-xs text-slate-200 rounded-lg px-2.5 py-1.5 outline-none cursor-pointer pr-7 appearance-none transition">
+          <option value="neofetch">Sample: Fastfetch & System Specs</option>
+          <option value="docker">Sample: Docker Build & Compose</option>
+          <option value="htop">Sample: HTOP Process Monitor</option>
+          <option value="git">Sample: Git Rebase & Interactive Workflow</option>
+        </select>
+        <i class="fa-solid fa-chevron-down text-[10px] text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+      </div>
+
+      <!-- Load URL button -->
+      <button id="openUrlModalBtn" title="Load cast from URL" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium flex items-center gap-1.5 transition">
+        <i class="fa-solid fa-link text-slate-400"></i>
+        <span class="hidden md:inline">URL</span>
+      </button>
+
+      <!-- Upload Local Cast -->
+      <label class="px-2.5 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-medium flex items-center gap-1.5 cursor-pointer shadow-md shadow-cyan-600/20 transition">
+        <i class="fa-solid fa-folder-open"></i>
+        <span class="hidden md:inline">Open .cast</span>
+        <input type="file" id="fileInput" accept=".cast,.json,.txt" class="hidden">
+      </label>
+    </div>
+
+    <!-- Right Header Tools -->
+    <div class="flex items-center gap-2">
+      <!-- Events / Key Moments Drawer Button -->
+      <button id="toggleEventsDrawerBtn" title="Key Moments & Bookmarks" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-xs font-medium flex items-center gap-1.5 transition relative">
+        <i class="fa-solid fa-bookmark text-amber-400"></i>
+        <span class="hidden sm:inline">Events</span>
+        <span id="markerBadgeCount" class="text-[10px] px-1 rounded-full bg-slate-700 text-slate-300">0</span>
+      </button>
+
+      <!-- Metadata Inspector -->
+      <button id="metaBtn" title="Session Metadata" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 flex items-center justify-center transition">
+        <i class="fa-solid fa-circle-info text-xs"></i>
+      </button>
+
+      <!-- Keyboard Shortcuts -->
+      <button id="shortcutsBtn" title="Keyboard Shortcuts (?)" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 flex items-center justify-center transition">
+        <i class="fa-solid fa-keyboard text-xs"></i>
+      </button>
+
+      <!-- Share deep-link -->
+      <button id="shareBtn" title="Copy Timestamp Share Link" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 flex items-center justify-center transition">
+        <i class="fa-solid fa-share-nodes text-xs"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="flex-1 flex overflow-hidden relative">
+
+    <!-- DROP OVERLAY -->
+    <div id="dropOverlay" class="absolute inset-0 bg-cyan-950/80 backdrop-blur-sm z-50 flex flex-col items-center justify-center border-4 border-dashed border-cyan-400 hidden pointer-events-none transition">
+      <i class="fa-solid fa-file-arrow-down text-5xl text-cyan-300 mb-3 animate-bounce"></i>
+      <h3 class="text-xl font-bold text-white">Drop .cast File Here</h3>
+      <p class="text-sm text-cyan-200 mt-1">Accepts asciinema v1 & v2 JSON recordings</p>
+    </div>
+
+    <!-- CENTER TERMINAL & PLAYER CONTAINER -->
+    <div class="flex-1 flex flex-col p-3 md:p-5 overflow-auto items-center justify-start min-h-0">
+      
+      <!-- TERMINAL WINDOW CARD -->
+      <div id="terminalWindowFrame" class="w-full max-w-5xl bg-slate-900 border border-slate-800 rounded-xl shadow-2xl overflow-hidden flex flex-col transition-all duration-200">
+        
+        <!-- Terminal Window Titlebar -->
+        <div class="bg-slate-950/90 border-b border-slate-800/80 px-4 py-2.5 flex items-center justify-between shrink-0 select-none">
+          <!-- Window Controls (Traffic Lights) -->
+          <div class="flex items-center gap-2">
+            <span class="w-3 h-3 rounded-full bg-rose-500/80 inline-block"></span>
+            <span class="w-3 h-3 rounded-full bg-amber-500/80 inline-block"></span>
+            <span class="w-3 h-3 rounded-full bg-emerald-500/80 inline-block"></span>
+            <span id="windowTitleText" class="text-xs text-slate-400 font-mono-term ml-2 truncate min-w-0 max-w-[140px] sm:max-w-xs md:max-w-md">terminal — 80x24</span>
+          </div>
+
+          <!-- Quick Titlebar Actions -->
+          <div class="flex items-center gap-1 text-slate-400">
+            <!-- Font Switcher -->
+            <select id="fontSelect" title="Terminal Font" class="bg-transparent text-[11px] text-slate-400 hover:text-slate-200 outline-none cursor-pointer px-1 py-0.5 rounded transition">
+              <option value="'Fira Code', monospace" class="bg-slate-900 text-slate-200">Fira Code</option>
+              <option value="'JetBrains Mono', monospace" class="bg-slate-900 text-slate-200">JetBrains</option>
+              <option value="'Source Code Pro', monospace" class="bg-slate-900 text-slate-200">Source Code</option>
+              <option value="'Ubuntu Mono', monospace" class="bg-slate-900 text-slate-200">Ubuntu Mono</option>
+              <option value="monospace" class="bg-slate-900 text-slate-200">Courier / Mono</option>
+            </select>
+
+            <!-- Theme Switcher -->
+            <select id="themeSelect" title="Terminal Color Theme" class="bg-transparent text-[11px] text-slate-400 hover:text-slate-200 outline-none cursor-pointer px-1 py-0.5 rounded transition">
+              <option value="tokyo-night" class="bg-slate-900 text-slate-200">Tokyo Night</option>
+              <option value="dracula" class="bg-slate-900 text-slate-200">Dracula</option>
+              <option value="nord" class="bg-slate-900 text-slate-200">Nord</option>
+              <option value="monokai" class="bg-slate-900 text-slate-200">Monokai Pro</option>
+              <option value="github-dark" class="bg-slate-900 text-slate-200">GitHub Dark</option>
+              <option value="retro-amber" class="bg-slate-900 text-slate-200">CRT Amber</option>
+              <option value="retro-green" class="bg-slate-900 text-slate-200">Matrix Green</option>
+            </select>
+
+            <!-- Snapshot Button -->
+            <button id="snapshotBtn" title="Export PNG Snapshot (S)" class="w-7 h-7 rounded hover:bg-slate-800 hover:text-cyan-400 flex items-center justify-center transition">
+              <i class="fa-solid fa-camera text-xs"></i>
+            </button>
+
+            <!-- Animated GIF Export -->
+            <button id="gifExportBtn" title="Export Animated GIF" class="px-2 py-0.5 text-[11px] font-semibold rounded bg-slate-800 hover:bg-slate-700 text-cyan-400 hover:text-cyan-300 transition flex items-center gap-1">
+              <i class="fa-solid fa-film text-[10px]"></i>
+              <span>GIF</span>
+            </button>
+
+            <!-- Trim & Save Cast -->
+            <button id="trimCastBtn" title="Trim & Download .cast (Loop A-B)" class="px-2 py-0.5 text-[11px] font-semibold rounded bg-slate-800 hover:bg-slate-700 text-amber-400 hover:text-amber-300 transition flex items-center gap-1">
+              <i class="fa-solid fa-scissors text-[10px]"></i>
+              <span>Trim</span>
+            </button>
+
+            <!-- Copy Screen Text -->
+            <button id="copyScreenBtn" title="Copy Current Visible Screen Buffer" class="w-7 h-7 rounded hover:bg-slate-800 hover:text-slate-200 flex items-center justify-center transition">
+              <i class="fa-regular fa-copy text-xs"></i>
+            </button>
+
+            <!-- Fullscreen Terminal -->
+            <button id="fullscreenBtn" title="Toggle Fullscreen (F)" class="w-7 h-7 rounded hover:bg-slate-800 hover:text-slate-200 flex items-center justify-center transition">
+              <i class="fa-solid fa-expand text-xs"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Terminal Viewport Area -->
+        <div class="relative bg-[#0f141c] p-3 overflow-hidden flex items-center justify-center" style="min-height: 380px;">
+          <div id="terminal" class="w-full overflow-hidden"></div>
+          
+          <!-- In-Terminal Quick Search Bar Overlay (Ctrl+F) -->
+          <div id="searchBarOverlay" class="absolute top-4 right-4 bg-slate-900/95 border border-slate-700 rounded-lg shadow-xl px-2.5 py-1.5 flex items-center gap-2 hidden z-20">
+            <i class="fa-solid fa-magnifying-glass text-xs text-slate-400"></i>
+            <input type="text" id="searchInput" placeholder="Search terminal output..." class="bg-transparent text-xs text-white outline-none w-44 placeholder:text-slate-500">
+            <span id="searchResultCount" class="text-[10px] text-slate-400"></span>
+            <button id="searchPrevBtn" class="text-slate-400 hover:text-white text-xs"><i class="fa-solid fa-chevron-up"></i></button>
+            <button id="searchNextBtn" class="text-slate-400 hover:text-white text-xs"><i class="fa-solid fa-chevron-down"></i></button>
+            <button id="searchCloseBtn" class="text-slate-400 hover:text-rose-400 text-xs ml-1"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+
+          <!-- Paused Center Indicator Overlay -->
+          <div id="centerPauseIndicator" class="absolute inset-0 flex items-center justify-center pointer-events-none opacity-0 transition-opacity duration-300">
+            <div class="w-16 h-16 rounded-full bg-slate-900/80 backdrop-blur border border-slate-700 flex items-center justify-center text-cyan-400 text-2xl shadow-xl">
+              <i id="centerPauseIcon" class="fa-solid fa-play ml-1"></i>
+            </div>
+          </div>
+        </div>
+
+        <!-- PLAYER CONTROLS PANEL -->
+        <div class="bg-slate-950 border-t border-slate-800/80 p-3 select-none flex flex-col gap-2.5">
+          
+          <!-- TIMELINE & DENSITY HEATMAP CONTAINER -->
+          <div class="relative w-full flex flex-col pt-1">
+            
+            <!-- Terminal Activity Heatmap Canvas (Background Density) -->
+            <canvas id="heatmapCanvas" class="w-full h-2 rounded-t opacity-70 pointer-events-none mb-0.5" height="8"></canvas>
+            
+            <!-- Timeline Scrubber & Marker Pins -->
+            <div class="relative w-full flex items-center group">
+              <!-- A-B Loop Active Range Highlight -->
+              <div id="abLoopOverlay" class="absolute h-1.5 bg-amber-400/30 rounded pointer-events-none hidden z-0"></div>
+
+              <!-- Markers Track Container -->
+              <div id="markersContainer" class="absolute inset-0 pointer-events-none z-10 flex items-center"></div>
+
+              <!-- Actual Scrubber Range Input -->
+              <input type="range" id="timeScrubber" min="0" max="100" value="0" step="0.01" class="scrubber w-full z-20 cursor-pointer">
+
+              <!-- Scrubber Hover Timestamp Tooltip -->
+              <div id="scrubberTooltip" class="absolute -top-7 -translate-x-1/2 bg-slate-800 text-cyan-300 text-[10px] font-mono-term px-1.5 py-0.5 rounded shadow pointer-events-none hidden z-30 border border-slate-700">
+                00:00
+              </div>
+            </div>
+          </div>
+
+          <!-- CONTROLS BAR: Transport Buttons, Time, Audio & Exports -->
+          <div class="flex items-center justify-between flex-wrap gap-2 text-xs">
+            
+            <!-- Left: Play/Pause & Steppers -->
+            <div class="flex items-center gap-1.5">
+              <button id="stepBackBtn" title="Step Back 1 Event (Shift + ←)" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center transition">
+                <i class="fa-solid fa-backward-step text-[11px]"></i>
+              </button>
+              
+              <button id="playBtn" class="px-3.5 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold flex items-center gap-1.5 shadow-md shadow-cyan-500/20 transition">
+                <i id="playIcon" class="fa-solid fa-play text-xs"></i>
+                <span id="playLabel">Play</span>
+              </button>
+
+              <button id="stepForwardBtn" title="Step Forward 1 Event (Shift + →)" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center transition">
+                <i class="fa-solid fa-forward-step text-[11px]"></i>
+              </button>
+
+              <!-- Speed Selector -->
+              <div class="flex items-center bg-slate-800 rounded-lg p-0.5 border border-slate-700 ml-1">
+                <button class="speed-btn px-2 py-0.5 rounded text-[11px] text-slate-400 hover:text-white" data-speed="0.5">0.5x</button>
+                <button class="speed-btn px-2 py-0.5 rounded text-[11px] bg-slate-700 text-cyan-400 font-semibold" data-speed="1">1x</button>
+                <button class="speed-btn px-2 py-0.5 rounded text-[11px] text-slate-400 hover:text-white" data-speed="2">2x</button>
+                <button class="speed-btn px-2 py-0.5 rounded text-[11px] text-slate-400 hover:text-white" data-speed="4">4x</button>
+              </div>
+
+              <!-- Time Counter -->
+              <div class="font-mono-term text-[11px] text-slate-400 ml-2">
+                <span id="currentTimeDisplay" class="text-white font-medium">00:00</span>
+                <span class="text-slate-600">/</span>
+                <span id="totalTimeDisplay">00:00</span>
+              </div>
+            </div>
+
+            <!-- Middle: A-B Repeat Loop Controls -->
+            <div class="flex items-center gap-1 bg-slate-900 border border-slate-800 rounded-lg p-0.5">
+              <button id="loopABtn" title="Set Loop Point A ([)" class="px-2 py-1 rounded hover:bg-slate-800 text-[11px] text-slate-400 hover:text-amber-400 font-mono-term transition">
+                [ A
+              </button>
+              <button id="loopBBtn" title="Set Loop Point B (])" class="px-2 py-1 rounded hover:bg-slate-800 text-[11px] text-slate-400 hover:text-amber-400 font-mono-term transition">
+                B ]
+              </button>
+              <button id="clearLoopBtn" title="Clear A-B Loop (\)" class="w-6 h-6 rounded hover:bg-slate-800 text-slate-500 hover:text-rose-400 flex items-center justify-center transition hidden">
+                <i class="fa-solid fa-xmark text-[10px]"></i>
+              </button>
+            </div>
+
+            <!-- Right: Audio Synthesizer, Volume Slider & Export Menu -->
+            <div class="flex items-center gap-2">
+              
+              <!-- Volume & Mechanical Sound Toggle (Strictly Muted by Default) -->
+              <div class="flex items-center gap-1.5 bg-slate-800 border border-slate-700/80 rounded-lg px-2 py-1">
+                <button id="audioToggleBtn" title="Toggle Keyboard Audio Synthesizer (M)" class="text-slate-400 hover:text-cyan-400 transition">
+                  <i id="audioIcon" class="fa-solid fa-volume-xmark text-xs"></i>
+                </button>
+                <input type="range" id="volumeSlider" min="0" max="100" value="0" title="Audio Volume" class="vol-slider w-14 cursor-pointer">
+              </div>
+
+              <!-- Export Dropdown -->
+              <button id="openExportModalBtn" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-medium flex items-center gap-1.5 transition">
+                <i class="fa-solid fa-file-export text-cyan-400"></i>
+                <span>Export</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Shortcuts Tip Footer -->
+      <div class="mt-4 flex flex-wrap items-center justify-center gap-4 text-xs text-slate-500">
+        <span><kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono-term text-[10px]">Space</kbd> Play / Pause</span>
+        <span><kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono-term text-[10px]">←</kbd> <kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono-term text-[10px]">→</kbd> Seek ±5s</span>
+        <span><kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono-term text-[10px]">Shift+←/→</kbd> Step 1 Frame</span>
+        <span><kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono-term text-[10px]">Ctrl+F</kbd> Search</span>
+        <span><kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono-term text-[10px]">[</kbd> <kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono-term text-[10px">]</kbd> Loop Slice</span>
+        <span><kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono-term text-[10px]">?</kbd> All Shortcuts</span>
+      </div>
+    </div>
+
+    <!-- RIGHT EVENTS & KEY MOMENTS DRAWER -->
+    <aside id="eventsDrawer" class="w-80 border-l border-slate-800 bg-slate-900/95 backdrop-blur flex flex-col shrink-0 transition-all duration-300 translate-x-full absolute right-0 inset-y-0 z-40 shadow-2xl">
+      <div class="p-3 border-b border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i class="fa-solid fa-bookmark text-amber-400 text-xs"></i>
+          <h3 class="font-bold text-sm text-white">Key Moments</h3>
+        </div>
+        <button id="closeEventsDrawerBtn" class="w-6 h-6 rounded hover:bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center">
+          <i class="fa-solid fa-xmark text-xs"></i>
+        </button>
+      </div>
+
+      <div class="p-2 border-b border-slate-800/80 bg-slate-950/40 flex items-center justify-between text-xs text-slate-400">
+        <span>Detected Shell Prompts & Milestones</span>
+        <span id="detectedEventsCount" class="font-mono-term text-cyan-400">0 events</span>
+      </div>
+
+      <!-- Events List -->
+      <div id="eventsList" class="flex-1 overflow-y-auto p-2 space-y-1.5">
+        <!-- Rendered items go here -->
+      </div>
+    </aside>
+  </main>
+
+  <!-- URL LOAD MODAL -->
+  <div id="urlModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-slate-800 rounded-xl shadow-2xl max-w-md w-full p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div class="flex items-center gap-2">
+          <i class="fa-solid fa-link text-cyan-400 text-sm"></i>
+          <h3 class="font-bold text-sm text-white">Load Cast from Remote URL</h3>
+        </div>
+        <button id="closeUrlModalBtn" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="space-y-2">
+        <label class="text-xs text-slate-300">Asciinema .cast URL or Raw Gist Link:</label>
+        <input type="url" id="remoteUrlInput" placeholder="https://asciinema.org/a/12345.cast" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-cyan-500">
+        <p class="text-[11px] text-slate-500">Supports direct public raw links with CORS enabled.</p>
+      </div>
+      <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
+        <button id="cancelUrlModalBtn" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs">Cancel</button>
+        <button id="submitUrlModalBtn" class="px-4 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-medium text-xs">Load Cast</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- EXPORT OPTIONS MODAL -->
+  <div id="exportModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-slate-800 rounded-xl shadow-2xl max-w-lg w-full p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div class="flex items-center gap-2">
+          <i class="fa-solid fa-file-export text-cyan-400 text-sm"></i>
+          <h3 class="font-bold text-sm text-white">Export Terminal Content</h3>
+        </div>
+        <button id="closeExportModalBtn" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <!-- Scope selection -->
+      <div class="space-y-1.5">
+        <label class="text-xs font-semibold text-slate-300">Export Scope:</label>
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <label class="flex items-center gap-2 bg-slate-950 p-2.5 rounded-lg border border-slate-800 cursor-pointer hover:border-slate-700">
+            <input type="radio" name="exportScope" value="current" checked class="text-cyan-500">
+            <div>
+              <div class="font-medium text-white">Current Screen</div>
+              <div class="text-[10px] text-slate-400">Active terminal viewport</div>
+            </div>
+          </label>
+          <label class="flex items-center gap-2 bg-slate-950 p-2.5 rounded-lg border border-slate-800 cursor-pointer hover:border-slate-700">
+            <input type="radio" name="exportScope" value="full" class="text-cyan-500">
+            <div>
+              <div class="font-medium text-white">Entire Session</div>
+              <div class="text-[10px] text-slate-400">All recorded stdout stream</div>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <!-- Format Selection -->
+      <div class="space-y-1.5">
+        <label class="text-xs font-semibold text-slate-300">Format:</label>
+        <div class="grid grid-cols-3 gap-2 text-xs">
+          <label class="flex flex-col items-center justify-center p-3 rounded-lg bg-slate-950 border border-slate-800 cursor-pointer hover:border-cyan-500 text-center">
+            <input type="radio" name="exportFormat" value="md" checked class="sr-only">
+            <i class="fa-brands fa-markdown text-xl text-cyan-400 mb-1"></i>
+            <span class="font-semibold text-white">Markdown</span>
+            <span class="text-[10px] text-slate-400">.md codeblock</span>
+          </label>
+          <label class="flex flex-col items-center justify-center p-3 rounded-lg bg-slate-950 border border-slate-800 cursor-pointer hover:border-cyan-500 text-center">
+            <input type="radio" name="exportFormat" value="txt" class="sr-only">
+            <i class="fa-regular fa-file-lines text-xl text-emerald-400 mb-1"></i>
+            <span class="font-semibold text-white">Plain Text</span>
+            <span class="text-[10px] text-slate-400">Clean terminal text</span>
+          </label>
+          <label class="flex flex-col items-center justify-center p-3 rounded-lg bg-slate-950 border border-slate-800 cursor-pointer hover:border-cyan-500 text-center">
+            <input type="radio" name="exportFormat" value="html" class="sr-only">
+            <i class="fa-solid fa-code text-xl text-amber-400 mb-1"></i>
+            <span class="font-semibold text-white">Standalone Player</span>
+            <span class="text-[10px] text-slate-400">Self-contained .html</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Options -->
+      <div class="space-y-2 bg-slate-950 p-3 rounded-lg border border-slate-800 text-xs">
+        <label class="flex items-center gap-2 cursor-pointer text-slate-300">
+          <input type="checkbox" id="exportOptTimestamps" class="rounded text-cyan-500">
+          <span>Include execution timestamps ([00:15])</span>
+        </label>
+        <label class="flex items-center gap-2 cursor-pointer text-slate-300">
+          <input type="checkbox" id="exportOptStripAnsi" checked class="rounded text-cyan-500">
+          <span>Strip raw ANSI escape control codes</span>
+        </label>
+        <div id="exportLangGroup" class="pt-1 flex items-center gap-2">
+          <span class="text-slate-400">Markdown syntax lang:</span>
+          <input type="text" id="exportCodeLang" value="bash" class="bg-slate-900 border border-slate-700 px-2 py-0.5 rounded text-white text-xs w-20">
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+        <button id="cancelExportModalBtn" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs">Cancel</button>
+        <button id="copyTranscriptBtn" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-medium text-xs flex items-center gap-1.5">
+          <i class="fa-regular fa-copy"></i>
+          <span>Copy to Clipboard</span>
+        </button>
+        <button id="downloadTranscriptBtn" class="px-4 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-medium text-xs flex items-center gap-1.5">
+          <i class="fa-solid fa-download"></i>
+          <span>Download File</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- METADATA INSPECTOR MODAL -->
+  <div id="metaModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-slate-800 rounded-xl shadow-2xl max-w-md w-full p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div class="flex items-center gap-2">
+          <i class="fa-solid fa-circle-info text-cyan-400 text-sm"></i>
+          <h3 class="font-bold text-sm text-white">Cast Header & Metadata</h3>
+        </div>
+        <button id="closeMetaModalBtn" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div id="metaContent" class="space-y-2 text-xs font-mono-term bg-slate-950 p-3.5 rounded-lg border border-slate-800 max-h-80 overflow-y-auto">
+        <!-- Key value pairs injected here -->
+      </div>
+      <div class="flex justify-end pt-2 border-t border-slate-800">
+        <button id="dismissMetaModalBtn" class="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-medium">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- KEYBOARD SHORTCUTS MODAL -->
+  <div id="shortcutsModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-slate-800 rounded-xl shadow-2xl max-w-lg w-full p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div class="flex items-center gap-2">
+          <i class="fa-solid fa-keyboard text-cyan-400 text-sm"></i>
+          <h3 class="font-bold text-sm text-white">Keyboard Shortcuts</h3>
+        </div>
+        <button id="closeShortcutsModalBtn" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="grid grid-cols-2 gap-3 text-xs">
+        <div class="space-y-2">
+          <div class="flex items-center justify-between p-2 rounded bg-slate-950 border border-slate-800">
+            <span class="text-slate-400">Play / Pause</span>
+            <kbd class="px-2 py-0.5 rounded bg-slate-800 font-mono text-cyan-400">Space / K</kbd>
+          </div>
+          <div class="flex items-center justify-between p-2 rounded bg-slate-950 border border-slate-800">
+            <span class="text-slate-400">Seek ±5 Seconds</span>
+            <kbd class="px-2 py-0.5 rounded bg-slate-800 font-mono text-cyan-400">← / → (or J / L)</kbd>
+          </div>
+          <div class="flex items-center justify-between p-2 rounded bg-slate-950 border border-slate-800">
+            <span class="text-slate-400">Step 1 Event</span>
+            <kbd class="px-2 py-0.5 rounded bg-slate-800 font-mono text-cyan-400">Shift + ← / →</kbd>
+          </div>
+          <div class="flex items-center justify-between p-2 rounded bg-slate-950 border border-slate-800">
+            <span class="text-slate-400">Jump to 10%–90%</span>
+            <kbd class="px-2 py-0.5 rounded bg-slate-800 font-mono text-cyan-400">1 – 9</kbd>
+          </div>
+        </div>
+        <div class="space-y-2">
+          <div class="flex items-center justify-between p-2 rounded bg-slate-950 border border-slate-800">
+            <span class="text-slate-400">Toggle Mute</span>
+            <kbd class="px-2 py-0.5 rounded bg-slate-800 font-mono text-cyan-400">M</kbd>
+          </div>
+          <div class="flex items-center justify-between p-2 rounded bg-slate-950 border border-slate-800">
+            <span class="text-slate-400">Toggle Fullscreen</span>
+            <kbd class="px-2 py-0.5 rounded bg-slate-800 font-mono text-cyan-400">F</kbd>
+          </div>
+          <div class="flex items-center justify-between p-2 rounded bg-slate-950 border border-slate-800">
+            <span class="text-slate-400">Set Loop [A / B]</span>
+            <kbd class="px-2 py-0.5 rounded bg-slate-800 font-mono text-cyan-400">[ and ]</kbd>
+          </div>
+          <div class="flex items-center justify-between p-2 rounded bg-slate-950 border border-slate-800">
+            <span class="text-slate-400">Search In Terminal</span>
+            <kbd class="px-2 py-0.5 rounded bg-slate-800 font-mono text-cyan-400">Ctrl + F</kbd>
+          </div>
+        </div>
+      </div>
+      <div class="flex justify-end pt-2 border-t border-slate-800">
+        <button id="dismissShortcutsModalBtn" class="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-medium">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GIF RENDERING PROGRESS OVERLAY -->
+  <div id="gifProgressOverlay" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-slate-800 rounded-xl shadow-2xl max-w-sm w-full p-6 text-center space-y-4">
+      <div class="w-12 h-12 rounded-full border-4 border-cyan-500 border-t-transparent animate-spin mx-auto"></div>
+      <div>
+        <h4 class="font-bold text-white text-sm">Rendering Animated GIF</h4>
+        <p id="gifProgressText" class="text-xs text-slate-400 mt-1">Capturing terminal frames...</p>
+      </div>
+      <div class="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
+        <div id="gifProgressBar" class="bg-cyan-500 h-full w-0 transition-all duration-150"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FLOATING TOAST NOTIFICATION -->
+  <div id="toast" class="fixed bottom-5 right-5 bg-slate-800/95 border border-slate-700 text-white text-xs px-4 py-2.5 rounded-xl shadow-2xl flex items-center gap-2.5 transform translate-y-20 opacity-0 transition-all duration-300 z-50 pointer-events-none">
+    <i id="toastIcon" class="fa-solid fa-check text-cyan-400"></i>
+    <span id="toastMsg">Notification</span>
+  </div>
+
+  <!-- MAIN APPLICATION JAVASCRIPT -->
+  <script>
+    /**
+     * Web Audio Mechanical Keyboard Sound Synthesizer
+     * Generates realistic micro-clicks without any external audio asset dependencies.
+     */
+    class TerminalAudioSynth {
+      constructor() {
+        this.ctx = null;
+        this.muted = true; // STRICTLY MUTED BY DEFAULT
+        this.volume = 0.0;
+        this.lastClickTime = 0;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) {
+            this.ctx = new AudioContextClass();
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      setVolume(val) {
+        this.volume = Math.max(0, Math.min(1, val));
+        this.muted = (this.volume <= 0.001);
+      }
+
+      playKeyClick() {
+        if (this.muted || !this.ctx || this.volume <= 0.001) return;
+        const now = this.ctx.currentTime;
+        if (now - this.lastClickTime < 0.035) return; // Prevent audio crackle during high-frequency bursts
+        this.lastClickTime = now;
+
+        try {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+
+          const baseFreq = 1600 + (Math.random() * 800 - 400);
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(baseFreq, now);
+          osc.frequency.exponentialRampToValueAtTime(180, now + 0.015);
+
+          const peakGain = 0.06 * this.volume;
+          gain.gain.setValueAtTime(peakGain, now);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.02);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+
+          osc.start(now);
+          osc.stop(now + 0.025);
+        } catch (e) {
+          // AudioContext gracefully ignored if blocked
+        }
+      }
+    }
+
+    /**
+     * CastStudio Player Engine
+     */
+    class CastStudioPlayer {
+      constructor() {
+        this.events = [];
+        this.header = { version: 2, width: 80, height: 24, title: 'Demo' };
+        this.totalDuration = 0;
+        this.currentTime = 0;
+        this.currentEventIndex = 0;
+        this.playbackRate = 1.0;
+        this.isPlaying = false;
+        this.animationFrameId = null;
+        this.lastTickTime = 0;
+
+        // Sound state (Muted by default)
+        this.synth = new TerminalAudioSynth();
+        this.soundEnabled = false;
+        this.lastVolume = 35; // Default reference for unmute
+
+        // A-B Loop markers
+        this.loopA = null;
+        this.loopB = null;
+
+        // Key Moments
+        this.keyMoments = [];
+
+        // Drag & drop counter
+        this.dragEnterCount = 0;
+
+        // Themes dictionary
+        this.themes = {
+          'tokyo-night': { background: '#1a1b26', foreground: '#a9b1d6', cursor: '#c0caf5', black: '#32344a', red: '#f7768e', green: '#9ece6a', yellow: '#e0af68', blue: '#7aa2f7', magenta: '#bb9af7', cyan: '#7dcfff', white: '#c0caf5' },
+          'dracula': { background: '#282a36', foreground: '#f8f8f2', cursor: '#f8f8f2', black: '#21222c', red: '#ff5555', green: '#50fa7b', yellow: '#f1fa8c', blue: '#bd93f9', magenta: '#ff79c6', cyan: '#8be9fd', white: '#f8f8f2' },
+          'nord': { background: '#2e3440', foreground: '#d8dee9', cursor: '#d8dee9', black: '#3b4252', red: '#bf616a', green: '#a3be8c', yellow: '#ebcb8b', blue: '#81a1c1', magenta: '#b48ead', cyan: '#88c0d0', white: '#e5e9f0' },
+          'monokai': { background: '#272822', foreground: '#f8f8f2', cursor: '#f8f8f0', black: '#272822', red: '#f92672', green: '#a6e22e', yellow: '#f4bf75', blue: '#66d9ef', magenta: '#ae81ff', cyan: '#a1efe4', white: '#f8f8f2' },
+          'github-dark': { background: '#0d1117', foreground: '#c9d1d9', cursor: '#58a6ff', black: '#161b22', red: '#ff7b72', green: '#3fb950', yellow: '#d29922', blue: '#58a6ff', magenta: '#bc8cff', cyan: '#39c5cf', white: '#b1bac4' },
+          'retro-amber': { background: '#120d00', foreground: '#ffb000', cursor: '#ffb000', black: '#281a00', red: '#ff6600', green: '#ffcc00', yellow: '#ffd700', blue: '#ffaa00', magenta: '#ff8800', cyan: '#ffdd00', white: '#ffea80' },
+          'retro-green': { background: '#051408', foreground: '#33ff33', cursor: '#33ff33', black: '#0a2910', red: '#22bb22', green: '#33ff33', yellow: '#77ff77', blue: '#11aa11', magenta: '#44cc44', cyan: '#88ff88', white: '#ccffcc' }
+        };
+
+        this.initTerminal();
+        this.initDomRefs();
+        this.bindEvents();
+        this.loadSampleData('neofetch');
+        this.checkUrlDeepLink();
+      }
+
+      initTerminal() {
+        const terminalContainer = document.getElementById('terminal');
+        terminalContainer.innerHTML = '';
+
+        // Safely resolve Terminal constructor across UMD/ES packaging
+        const TerminalConstructor = window.Terminal?.Terminal || window.Terminal;
+        if (!TerminalConstructor) {
+          throw new Error('xterm.js library could not be loaded.');
+        }
+
+        this.term = new TerminalConstructor({
+          cursorBlink: false,
+          disableStdin: true,
+          fontFamily: "'Fira Code', monospace",
+          fontSize: 14,
+          letterSpacing: 0,
+          lineHeight: 1.25,
+          theme: this.themes['tokyo-night'],
+          convertEol: true,
+          allowTransparency: false
+        });
+
+        // Safely resolve Addons
+        const FitConstructor = window.FitAddon?.FitAddon || window.FitAddon;
+        if (FitConstructor) {
+          this.fitAddon = new FitConstructor();
+          this.term.loadAddon(this.fitAddon);
+        }
+
+        const SearchConstructor = window.SearchAddon?.SearchAddon || window.SearchAddon;
+        if (SearchConstructor) {
+          this.searchAddon = new SearchConstructor();
+          this.term.loadAddon(this.searchAddon);
+
+          // Update search count badge dynamically
+          if (this.searchAddon.onDidChangeResults) {
+            this.searchAddon.onDidChangeResults((e) => {
+              const countEl = document.getElementById('searchResultCount');
+              if (!countEl) return;
+              if (!e || e.resultIndex === undefined || e.resultIndex < 0) {
+                countEl.textContent = this.searchInput?.value ? '0 / 0' : '';
+              } else {
+                countEl.textContent = `${e.resultIndex + 1} / ${e.resultCount}`;
+              }
+            });
+          }
+        }
+
+        const WebLinksConstructor = window.WebLinksAddon?.WebLinksAddon || window.WebLinksAddon;
+        if (WebLinksConstructor) {
+          this.webLinksAddon = new WebLinksConstructor();
+          this.term.loadAddon(this.webLinksAddon);
+        }
+
+        this.term.open(terminalContainer);
+        if (this.fitAddon) {
+          this.fitAddon.fit();
+        }
+
+        window.addEventListener('resize', () => {
+          this.fitAddon?.fit();
+          this.renderActivityHeatmap();
+        });
+      }
+
+      initDomRefs() {
+        this.playBtn = document.getElementById('playBtn');
+        this.playIcon = document.getElementById('playIcon');
+        this.playLabel = document.getElementById('playLabel');
+        this.timeScrubber = document.getElementById('timeScrubber');
+        this.currentTimeDisplay = document.getElementById('currentTimeDisplay');
+        this.totalTimeDisplay = document.getElementById('totalTimeDisplay');
+        this.scrubberTooltip = document.getElementById('scrubberTooltip');
+        this.heatmapCanvas = document.getElementById('heatmapCanvas');
+        this.markersContainer = document.getElementById('markersContainer');
+        this.abLoopOverlay = document.getElementById('abLoopOverlay');
+
+        // Modals & Panels
+        this.eventsDrawer = document.getElementById('eventsDrawer');
+        this.toggleEventsDrawerBtn = document.getElementById('toggleEventsDrawerBtn');
+        this.closeEventsDrawerBtn = document.getElementById('closeEventsDrawerBtn');
+        this.markerBadgeCount = document.getElementById('markerBadgeCount');
+        this.eventsList = document.getElementById('eventsList');
+        this.detectedEventsCount = document.getElementById('detectedEventsCount');
+
+        this.urlModal = document.getElementById('urlModal');
+        this.openUrlModalBtn = document.getElementById('openUrlModalBtn');
+        this.closeUrlModalBtn = document.getElementById('closeUrlModalBtn');
+        this.cancelUrlModalBtn = document.getElementById('cancelUrlModalBtn');
+        this.submitUrlModalBtn = document.getElementById('submitUrlModalBtn');
+        this.remoteUrlInput = document.getElementById('remoteUrlInput');
+
+        this.exportModal = document.getElementById('exportModal');
+        this.openExportModalBtn = document.getElementById('openExportModalBtn');
+        this.closeExportModalBtn = document.getElementById('closeExportModalBtn');
+        this.cancelExportModalBtn = document.getElementById('cancelExportModalBtn');
+        this.downloadTranscriptBtn = document.getElementById('downloadTranscriptBtn');
+        this.copyTranscriptBtn = document.getElementById('copyTranscriptBtn');
+        this.exportLangGroup = document.getElementById('exportLangGroup');
+
+        this.metaModal = document.getElementById('metaModal');
+        this.metaBtn = document.getElementById('metaBtn');
+        this.closeMetaModalBtn = document.getElementById('closeMetaModalBtn');
+        this.dismissMetaModalBtn = document.getElementById('dismissMetaModalBtn');
+        this.metaContent = document.getElementById('metaContent');
+
+        this.shortcutsModal = document.getElementById('shortcutsModal');
+        this.shortcutsBtn = document.getElementById('shortcutsBtn');
+        this.closeShortcutsModalBtn = document.getElementById('closeShortcutsModalBtn');
+        this.dismissShortcutsModalBtn = document.getElementById('dismissShortcutsModalBtn');
+
+        this.gifProgressOverlay = document.getElementById('gifProgressOverlay');
+        this.gifProgressText = document.getElementById('gifProgressText');
+        this.gifProgressBar = document.getElementById('gifProgressBar');
+        this.gifExportBtn = document.getElementById('gifExportBtn');
+        this.trimCastBtn = document.getElementById('trimCastBtn');
+
+        // Audio controls
+        this.audioToggleBtn = document.getElementById('audioToggleBtn');
+        this.audioIcon = document.getElementById('audioIcon');
+        this.volumeSlider = document.getElementById('volumeSlider');
+
+        // Quick Search Overlay
+        this.searchBarOverlay = document.getElementById('searchBarOverlay');
+        this.searchInput = document.getElementById('searchInput');
+        this.searchPrevBtn = document.getElementById('searchPrevBtn');
+        this.searchNextBtn = document.getElementById('searchNextBtn');
+        this.searchCloseBtn = document.getElementById('searchCloseBtn');
+        this.searchResultCount = document.getElementById('searchResultCount');
+
+        // Center pause feedback
+        this.centerPauseIndicator = document.getElementById('centerPauseIndicator');
+        this.centerPauseIcon = document.getElementById('centerPauseIcon');
+
+        // Loop buttons
+        this.loopABtn = document.getElementById('loopABtn');
+        this.loopBBtn = document.getElementById('loopBBtn');
+        this.clearLoopBtn = document.getElementById('clearLoopBtn');
+      }
+
+      bindEvents() {
+        // Play / Pause
+        this.playBtn.addEventListener('click', () => this.togglePlay());
+
+        // Stepper buttons
+        document.getElementById('stepBackBtn')?.addEventListener('click', () => this.stepBackward());
+        document.getElementById('stepForwardBtn')?.addEventListener('click', () => this.stepForward());
+
+        // Playback speed buttons
+        document.querySelectorAll('.speed-btn').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            const speed = parseFloat(e.currentTarget.dataset.speed);
+            this.setSpeed(speed);
+            document.querySelectorAll('.speed-btn').forEach(b => {
+              b.classList.remove('bg-slate-700', 'text-cyan-400', 'font-semibold');
+              b.classList.add('text-slate-400');
+            });
+            e.currentTarget.classList.add('bg-slate-700', 'text-cyan-400', 'font-semibold');
+            e.currentTarget.classList.remove('text-slate-400');
+          });
+        });
+
+        // Timeline scrubber
+        this.timeScrubber.addEventListener('input', (e) => {
+          const targetTime = parseFloat(e.target.value);
+          this.seek(targetTime);
+        });
+        this.timeScrubber.addEventListener('keydown', (e) => {
+          // Let scrubber arrow keys scrub without bubbling to global +/-5s seek
+          if (['ArrowLeft', 'ArrowRight', 'Space'].includes(e.key)) {
+            e.stopPropagation();
+          }
+        });
+        this.timeScrubber.addEventListener('mouseup', () => this.timeScrubber.blur());
+        this.timeScrubber.addEventListener('touchend', () => this.timeScrubber.blur());
+
+        // Scrubber Tooltip Hover
+        this.timeScrubber.addEventListener('mousemove', (e) => {
+          const rect = this.timeScrubber.getBoundingClientRect();
+          const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+          const hoverTime = ratio * this.totalDuration;
+          const pct = Math.round(ratio * 100);
+          this.scrubberTooltip.textContent = `${this.formatTime(hoverTime)} (${pct}%)`;
+          this.scrubberTooltip.classList.remove('hidden');
+          const minPad = 25;
+          const maxPad = Math.max(minPad, rect.width - minPad);
+          const clampedX = Math.max(minPad, Math.min(maxPad, e.clientX - rect.left));
+          this.scrubberTooltip.style.left = `${clampedX}px`;
+        });
+        this.timeScrubber.addEventListener('mouseleave', () => {
+          this.scrubberTooltip.classList.add('hidden');
+        });
+
+        // A-B Repeat buttons
+        this.loopABtn.addEventListener('click', () => this.setLoopA());
+        this.loopBBtn.addEventListener('click', () => this.setLoopB());
+        this.clearLoopBtn.addEventListener('click', () => this.clearAbLoop());
+
+        // Audio controls
+        this.audioToggleBtn.addEventListener('click', () => this.toggleAudio());
+        this.volumeSlider.addEventListener('input', (e) => {
+          const val = parseFloat(e.target.value);
+          if (val > 0) {
+            this.synth.init();
+            this.soundEnabled = true;
+            this.lastVolume = val;
+            this.audioIcon.className = val < 50 ? 'fa-solid fa-volume-low text-xs text-cyan-400' : 'fa-solid fa-volume-high text-xs text-cyan-400';
+          } else {
+            this.soundEnabled = false;
+            this.audioIcon.className = 'fa-solid fa-volume-xmark text-xs text-slate-400';
+          }
+          this.synth.setVolume(val / 100);
+        });
+
+        // Sample Select
+        document.getElementById('sampleSelect')?.addEventListener('change', (e) => {
+          this.loadSampleData(e.target.value);
+        });
+
+        // File Open
+        document.getElementById('fileInput')?.addEventListener('change', (e) => {
+          const file = e.target.files[0];
+          if (file) this.loadFile(file);
+        });
+
+        // Drag & Drop
+        window.addEventListener('dragenter', (e) => {
+          e.preventDefault();
+          this.dragEnterCount++;
+          document.getElementById('dropOverlay').classList.remove('hidden');
+        });
+        window.addEventListener('dragleave', (e) => {
+          e.preventDefault();
+          this.dragEnterCount--;
+          if (this.dragEnterCount <= 0) {
+            this.dragEnterCount = 0;
+            document.getElementById('dropOverlay').classList.add('hidden');
+          }
+        });
+        window.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'copy';
+        });
+        window.addEventListener('drop', (e) => {
+          e.preventDefault();
+          this.dragEnterCount = 0;
+          document.getElementById('dropOverlay').classList.add('hidden');
+          const file = e.dataTransfer.files[0];
+          if (file) this.loadFile(file);
+        });
+
+        // Font Switcher
+        document.getElementById('fontSelect')?.addEventListener('change', (e) => {
+          this.term.options.fontFamily = e.target.value;
+          this.fitAddon.fit();
+        });
+
+        // Theme Switcher
+        document.getElementById('themeSelect')?.addEventListener('change', (e) => {
+          this.setTheme(e.target.value);
+        });
+
+        // Snapshot, GIF, Trim & Copy
+        document.getElementById('snapshotBtn')?.addEventListener('click', () => this.exportSnapshotPng());
+        this.gifExportBtn?.addEventListener('click', () => this.exportAnimatedGif());
+        this.trimCastBtn?.addEventListener('click', () => this.trimAndDownloadCast());
+        document.getElementById('copyScreenBtn')?.addEventListener('click', () => this.copyBufferText());
+        document.getElementById('fullscreenBtn')?.addEventListener('click', () => this.toggleFullscreen());
+        document.getElementById('shareBtn')?.addEventListener('click', () => this.copyShareLink());
+
+        // Drawers & Modals
+        this.toggleEventsDrawerBtn?.addEventListener('click', () => this.toggleEventsDrawer());
+        this.closeEventsDrawerBtn?.addEventListener('click', () => this.toggleEventsDrawer(false));
+
+        const hideUrlModal = () => {
+          this.urlModal.classList.add('hidden');
+          if (this.remoteUrlInput) this.remoteUrlInput.value = '';
+        };
+        this.openUrlModalBtn?.addEventListener('click', () => this.urlModal.classList.remove('hidden'));
+        this.closeUrlModalBtn?.addEventListener('click', hideUrlModal);
+        this.cancelUrlModalBtn?.addEventListener('click', hideUrlModal);
+        this.submitUrlModalBtn?.addEventListener('click', () => this.loadFromUrl());
+        this.remoteUrlInput?.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            this.loadFromUrl();
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            hideUrlModal();
+          }
+        });
+
+        // Export Modal
+        this.openExportModalBtn?.addEventListener('click', () => this.exportModal.classList.remove('hidden'));
+        this.closeExportModalBtn?.addEventListener('click', () => this.exportModal.classList.add('hidden'));
+        this.cancelExportModalBtn?.addEventListener('click', () => this.exportModal.classList.add('hidden'));
+        this.downloadTranscriptBtn?.addEventListener('click', () => this.downloadTranscript());
+        this.copyTranscriptBtn?.addEventListener('click', () => this.copyTranscriptToClipboard());
+
+        // Toggle code language input visibility
+        document.querySelectorAll('input[name="exportFormat"]').forEach(radio => {
+          radio.addEventListener('change', (e) => {
+            if (this.exportLangGroup) {
+              this.exportLangGroup.style.display = (e.target.value === 'md') ? 'flex' : 'none';
+            }
+          });
+        });
+
+        // Metadata Modal
+        this.metaBtn?.addEventListener('click', () => this.openMetaModal());
+        this.closeMetaModalBtn?.addEventListener('click', () => this.metaModal.classList.add('hidden'));
+        this.dismissMetaModalBtn?.addEventListener('click', () => this.metaModal.classList.add('hidden'));
+
+        // Shortcuts Modal
+        this.shortcutsBtn?.addEventListener('click', () => this.shortcutsModal.classList.remove('hidden'));
+        this.closeShortcutsModalBtn?.addEventListener('click', () => this.shortcutsModal.classList.add('hidden'));
+        this.dismissShortcutsModalBtn?.addEventListener('click', () => this.shortcutsModal.classList.add('hidden'));
+
+        // In-Terminal Search
+        this.searchInput?.addEventListener('input', (e) => {
+          const val = e.target.value;
+          if (val) {
+            this.searchAddon.findNext(val);
+          }
+        });
+        this.searchInput?.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            if (e.shiftKey) {
+              this.searchAddon.findPrevious(this.searchInput.value);
+            } else {
+              this.searchAddon.findNext(this.searchInput.value);
+            }
+          } else if (e.key === 'Escape') {
+            this.toggleSearchBar(false);
+          }
+        });
+        this.searchPrevBtn?.addEventListener('click', () => this.searchAddon.findPrevious(this.searchInput.value));
+        this.searchNextBtn?.addEventListener('click', () => this.searchAddon.findNext(this.searchInput.value));
+        this.searchCloseBtn?.addEventListener('click', () => this.toggleSearchBar(false));
+
+        // Global Keyboard Shortcuts
+        window.addEventListener('keydown', (e) => {
+          // If focus is in an input or textarea, let typing pass through except Escape
+          if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)) {
+            if (e.key === 'Escape') {
+              this.closeAllModals();
+              document.activeElement?.blur();
+            }
+            return;
+          }
+
+          // Global Hotkeys
+          if (e.key === 'Escape') {
+            this.closeAllModals();
+            return;
+          }
+
+          if (e.code === 'Space' || e.key === 'k' || e.key === 'K') {
+            e.preventDefault();
+            if (document.activeElement?.tagName === 'BUTTON') {
+              document.activeElement.blur();
+            }
+            this.togglePlay();
+            return;
+          }
+
+          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+            e.preventDefault();
+            this.toggleSearchBar(true);
+            return;
+          }
+
+          if (e.key === '?') {
+            e.preventDefault();
+            this.shortcutsModal.classList.toggle('hidden');
+            return;
+          }
+
+          switch (e.key) {
+            case 'ArrowLeft':
+            case 'j':
+            case 'J':
+              e.preventDefault();
+              if (e.shiftKey) {
+                this.stepBackward();
+              } else {
+                this.seek(this.currentTime - 5);
+              }
+              break;
+            case 'ArrowRight':
+            case 'l':
+            case 'L':
+              e.preventDefault();
+              if (e.shiftKey) {
+                this.stepForward();
+              } else {
+                this.seek(this.currentTime + 5);
+              }
+              break;
+            case 'm':
+            case 'M':
+              e.preventDefault();
+              this.toggleAudio();
+              break;
+            case 'f':
+            case 'F':
+              e.preventDefault();
+              this.toggleFullscreen();
+              break;
+            case 's':
+            case 'S':
+              e.preventDefault();
+              this.exportSnapshotPng();
+              break;
+            case '[':
+              e.preventDefault();
+              this.setLoopA();
+              break;
+            case ']':
+              e.preventDefault();
+              this.setLoopB();
+              break;
+            case '\\':
+              e.preventDefault();
+              this.clearAbLoop();
+              break;
+            case 'c':
+            case 'C':
+              e.preventDefault();
+              this.seek(this.currentTime);
+              this.showToast('Terminal screen refreshed', 'rotate-right');
+              break;
+            default:
+              // Digits 0-9 for 0%–90% playback jump
+              if (/^[0-9]$/.test(e.key)) {
+                e.preventDefault();
+                const pct = parseInt(e.key, 10) * 0.1;
+                this.seek(this.totalDuration * pct);
+              }
+              break;
+          }
+        });
+      }
+
+      closeAllModals() {
+        this.urlModal?.classList.add('hidden');
+        this.exportModal?.classList.add('hidden');
+        this.metaModal?.classList.add('hidden');
+        this.shortcutsModal?.classList.add('hidden');
+        this.gifProgressOverlay?.classList.add('hidden');
+        this.toggleSearchBar(false);
+      }
+
+      setTheme(themeName) {
+        const theme = this.themes[themeName];
+        if (theme) {
+          this.term.options.theme = theme;
+        }
+      }
+
+      toggleAudio() {
+        this.soundEnabled = !this.soundEnabled;
+        if (this.soundEnabled) {
+          this.synth.init();
+          const activeVol = this.lastVolume > 5 ? this.lastVolume : 35;
+          if (this.volumeSlider) {
+            this.volumeSlider.value = activeVol;
+            this.volumeSlider.dispatchEvent(new Event('input'));
+          }
+          this.synth.setVolume(activeVol / 100);
+          this.audioIcon.className = activeVol < 50 ? 'fa-solid fa-volume-low text-xs text-cyan-400' : 'fa-solid fa-volume-high text-xs text-cyan-400';
+          this.showToast('Mechanical audio ON', 'volume-high');
+        } else {
+          this.synth.setVolume(0);
+          if (this.volumeSlider) {
+            this.volumeSlider.value = 0;
+          }
+          this.audioIcon.className = 'fa-solid fa-volume-xmark text-xs text-slate-400';
+          this.showToast('Audio muted', 'volume-xmark');
+        }
+      }
+
+      setSpeed(rate) {
+        this.playbackRate = rate;
+        this.showToast(`Playback speed: ${rate}x`, 'gauge-high');
+      }
+
+      togglePlay() {
+        if (this.isPlaying) {
+          this.pause();
+        } else {
+          this.play();
+        }
+      }
+
+      play() {
+        if (this.events.length === 0) return;
+        if (this.currentTime >= this.totalDuration) {
+          this.seek(0);
+        }
+        this.isPlaying = true;
+        this.playIcon.className = 'fa-solid fa-pause text-xs';
+        this.playLabel.textContent = 'Pause';
+        this.lastTickTime = performance.now();
+        this.flashCenterPause(true);
+
+        if (this.soundEnabled) {
+          this.synth.init();
+        }
+
+        if (this.animationFrameId) cancelAnimationFrame(this.animationFrameId);
+        this.tick = this.tick.bind(this);
+        this.animationFrameId = requestAnimationFrame(this.tick);
+      }
+
+      pause() {
+        this.isPlaying = false;
+        this.playIcon.className = 'fa-solid fa-play text-xs';
+        this.playLabel.textContent = 'Play';
+        if (this.animationFrameId) {
+          cancelAnimationFrame(this.animationFrameId);
+          this.animationFrameId = null;
+        }
+        this.flashCenterPause(false);
+      }
+
+      flashCenterPause(isPlaying) {
+        if (!this.centerPauseIndicator) return;
+        this.centerPauseIcon.className = isPlaying ? 'fa-solid fa-play ml-1' : 'fa-solid fa-pause';
+        this.centerPauseIndicator.classList.remove('opacity-0');
+        clearTimeout(this._pauseTimeout);
+        this._pauseTimeout = setTimeout(() => {
+          this.centerPauseIndicator.classList.add('opacity-0');
+        }, 350);
+      }
+
+      tick(now) {
+        if (!this.isPlaying) return;
+
+        const deltaSeconds = ((now - this.lastTickTime) / 1000) * this.playbackRate;
+        this.lastTickTime = now;
+        this.currentTime += deltaSeconds;
+
+        // A-B Loop Check
+        if (this.loopB !== null && this.currentTime >= this.loopB) {
+          this.seek(this.loopA !== null ? this.loopA : 0);
+          this.animationFrameId = requestAnimationFrame(this.tick);
+          return;
+        }
+
+        // End of cast
+        if (this.currentTime >= this.totalDuration) {
+          this.currentTime = this.totalDuration;
+          this.seek(this.totalDuration);
+          this.pause();
+          return;
+        }
+
+        // Process incoming events up to currentTime
+        let charsEmitted = 0;
+        while (this.currentEventIndex < this.events.length) {
+          const ev = this.events[this.currentEventIndex];
+          if (ev.time <= this.currentTime) {
+            if (ev.type === 'o') {
+              this.term.write(ev.data);
+              charsEmitted += ev.data.length;
+            } else if (ev.type === 'r') {
+              const [cols, rows] = ev.data.split('x').map(Number);
+              if (cols && rows) this.term.resize(cols, rows);
+            }
+            this.currentEventIndex++;
+          } else {
+            break;
+          }
+        }
+
+        if (charsEmitted > 0 && this.soundEnabled) {
+          this.synth.playKeyClick();
+        }
+
+        // Update timeline UI
+        this.timeScrubber.value = this.currentTime;
+        this.currentTimeDisplay.textContent = this.formatTime(this.currentTime);
+
+        this.animationFrameId = requestAnimationFrame(this.tick);
+      }
+
+      seek(targetTime) {
+        targetTime = Math.max(0, Math.min(this.totalDuration, targetTime));
+        this.currentTime = targetTime;
+        this.timeScrubber.value = targetTime;
+        this.currentTimeDisplay.textContent = this.formatTime(targetTime);
+
+        // Replay terminal buffer up to targetTime
+        this.term.reset();
+        this.currentEventIndex = 0;
+
+        let replayBuffer = '';
+        for (let i = 0; i < this.events.length; i++) {
+          const ev = this.events[i];
+          if (ev.time <= targetTime) {
+            if (ev.type === 'o') {
+              replayBuffer += ev.data;
+            } else if (ev.type === 'r') {
+              const [cols, rows] = ev.data.split('x').map(Number);
+              if (cols && rows) this.term.resize(cols, rows);
+            }
+            this.currentEventIndex = i + 1;
+          } else {
+            break;
+          }
+        }
+
+        if (replayBuffer.length > 0) {
+          this.term.write(replayBuffer);
+        }
+        // Ensure viewport snaps cleanly to active content
+        this.term.scrollToBottom();
+      }
+
+      stepBackward() {
+        this.pause();
+        if (this.currentEventIndex <= 1) {
+          this.seek(0);
+          return;
+        }
+        let targetIdx = this.currentEventIndex - 2;
+        while (targetIdx > 0 && this.events[targetIdx].type !== 'o') {
+          targetIdx--;
+        }
+        const targetTime = this.events[Math.max(0, targetIdx)].time;
+        this.seek(targetTime);
+      }
+
+      stepForward() {
+        this.pause();
+        if (this.currentEventIndex >= this.events.length) return;
+        let targetIdx = this.currentEventIndex;
+        while (targetIdx < this.events.length - 1 && this.events[targetIdx].type !== 'o') {
+          targetIdx++;
+        }
+        const targetTime = this.events[targetIdx].time;
+        this.seek(targetTime);
+      }
+
+      setLoopA() {
+        this.loopA = this.currentTime;
+        if (this.loopB !== null && this.loopB <= this.loopA) {
+          this.loopB = Math.min(this.totalDuration, this.loopA + 1.0);
+        }
+        this.updateAbOverlay();
+        this.showToast(`Loop start A set at ${this.formatTime(this.loopA)}`, 'repeat');
+      }
+
+      setLoopB() {
+        if (this.loopA === null) {
+          this.loopA = 0;
+        }
+        this.loopB = Math.max(this.loopA + 0.1, this.currentTime);
+        this.updateAbOverlay();
+        this.showToast(`Loop end B set at ${this.formatTime(this.loopB)}`, 'repeat');
+      }
+
+      clearAbLoop() {
+        this.loopA = null;
+        this.loopB = null;
+        this.updateAbOverlay();
+        this.showToast('A-B Loop cleared', 'xmark');
+      }
+
+      updateAbOverlay() {
+        if (this.loopA === null && this.loopB === null) {
+          this.abLoopOverlay.classList.add('hidden');
+          this.abLoopOverlay.style.left = '0%';
+          this.abLoopOverlay.style.width = '0%';
+          this.clearLoopBtn.classList.add('hidden');
+          this.loopABtn.classList.remove('text-amber-400', 'font-bold');
+          this.loopBBtn.classList.remove('text-amber-400', 'font-bold');
+          return;
+        }
+
+        this.clearLoopBtn.classList.remove('hidden');
+        if (this.loopA !== null) this.loopABtn.classList.add('text-amber-400', 'font-bold');
+        if (this.loopB !== null) this.loopBBtn.classList.add('text-amber-400', 'font-bold');
+
+        if (this.loopA !== null && this.loopB !== null && this.totalDuration > 0) {
+          const leftPct = (this.loopA / this.totalDuration) * 100;
+          const widthPct = Math.max(0.5, ((this.loopB - this.loopA) / this.totalDuration) * 100);
+          this.abLoopOverlay.style.left = `${leftPct}%`;
+          this.abLoopOverlay.style.width = `${widthPct}%`;
+          this.abLoopOverlay.classList.remove('hidden');
+        }
+      }
+
+      /**
+       * Cast Loader & Parser
+       */
+      loadCastData(rawText, sourceTitle = '') {
+        try {
+          if (this.animationFrameId) {
+            cancelAnimationFrame(this.animationFrameId);
+            this.animationFrameId = null;
+          }
+          this.pause();
+
+          const lines = rawText.trim().split('\n');
+          if (lines.length === 0) throw new Error('File is empty');
+
+          let headerObj = {};
+          let parsedEvents = [];
+
+          // Try parsing line 1 as header
+          try {
+            headerObj = JSON.parse(lines[0]);
+          } catch (e) {
+            throw new Error('Invalid JSON header in .cast recording');
+          }
+
+          // Asciinema v2 format
+          if (headerObj.version === 2 || lines.length > 1) {
+            for (let i = 1; i < lines.length; i++) {
+              const line = lines[i].trim();
+              if (!line) continue;
+              try {
+                const tuple = JSON.parse(line);
+                if (Array.isArray(tuple) && tuple.length >= 3) {
+                  parsedEvents.push({
+                    time: parseFloat(tuple[0]),
+                    type: tuple[1],
+                    data: tuple[2]
+                  });
+                }
+              } catch (err) {
+                // Ignore single malformed lines
+              }
+            }
+          } else if (headerObj.stdout) {
+            // Asciinema v1 format fallback
+            let cumulativeTime = 0;
+            headerObj.stdout.forEach(item => {
+              cumulativeTime += parseFloat(item[0]);
+              parsedEvents.push({
+                time: cumulativeTime,
+                type: 'o',
+                data: item[1]
+              });
+            });
+          }
+
+          if (parsedEvents.length === 0) {
+            throw new Error('No valid terminal events found');
+          }
+
+          this.header = headerObj;
+          this.events = parsedEvents;
+          this.totalDuration = Math.max(0.1, parsedEvents[parsedEvents.length - 1].time);
+
+          // Update Dimensions
+          const cols = parseInt(this.header.width || 80, 10);
+          const rows = parseInt(this.header.height || 24, 10);
+          this.term.resize(cols, rows);
+
+          // Update UI
+          const title = (sourceTitle || this.header.title || 'recording.cast').replace(/^.*[\\\/]/, '');
+          document.getElementById('windowTitleText').textContent = `${title} — ${cols}x${rows}`;
+          this.timeScrubber.max = this.totalDuration;
+          this.totalTimeDisplay.textContent = this.formatTime(this.totalDuration);
+
+          this.clearAbLoop();
+          this.buildKeyMoments();
+          this.renderActivityHeatmap();
+          this.renderMarkerPins();
+
+          this.seek(0);
+          this.showToast(`Loaded ${title} (${this.formatTime(this.totalDuration)})`, 'check');
+        } catch (err) {
+          this.showToast(err.message || 'Error parsing .cast file', 'triangle-exclamation');
+        }
+      }
+
+      loadFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          this.loadCastData(e.target.result, file.name);
+        };
+        reader.onerror = () => {
+          this.showToast('Failed to read file from disk', 'circle-exclamation');
+        };
+        reader.readAsText(file);
+      }
+
+      loadFromUrl() {
+        let url = this.remoteUrlInput.value.trim();
+        if (!url) return;
+        if (!/^https?:\/\//i.test(url)) {
+          url = 'https://' + url;
+        }
+        this.showToast('Fetching remote cast...', 'spinner');
+
+        fetch(url)
+          .then(res => {
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return res.text();
+          })
+          .then(text => {
+            this.loadCastData(text, url);
+            this.urlModal.classList.add('hidden');
+            this.remoteUrlInput.value = '';
+          })
+          .catch(err => {
+            this.showToast(`Failed to load URL: ${err.message}`, 'triangle-exclamation');
+          });
+      }
+
+      /**
+       * Milestone & Prompt Parser (Key Moments)
+       */
+      buildKeyMoments() {
+        this.keyMoments = [];
+        let promptBuffer = '';
+
+        for (let i = 0; i < this.events.length; i++) {
+          const ev = this.events[i];
+          if (ev.type !== 'o') continue;
+
+          promptBuffer += ev.data;
+          if (promptBuffer.length > 2048) {
+            promptBuffer = promptBuffer.slice(-512);
+          }
+
+          // Detect common shell prompts and command submissions (\r or \n)
+          if (ev.data.includes('\r') || ev.data.includes('\n')) {
+            const clean = promptBuffer
+              .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, '')
+              .replace(/[\u001b\u009b][[()#;?]*(?:[0-9]{1,4}(?:;[0-9]{0,4})*)?[0-9A-ORZcf-nqry=><]/g, '')
+              .replace(/\r/g, '')
+              .trim();
+
+            const promptMatch = clean.match(/(?:[$#❯➜%]\s*)([a-zA-Z0-9_\-\.\/]+(?:\s+.*)?)$/);
+            if (promptMatch && promptMatch[1]) {
+              const cmd = promptMatch[1].slice(0, 36).trim();
+              if (cmd.length > 2 && !this.keyMoments.some(km => Math.abs(km.time - ev.time) < 1.0)) {
+                this.keyMoments.push({
+                  time: ev.time,
+                  title: cmd,
+                  index: i
+                });
+              }
+            }
+            promptBuffer = '';
+          }
+        }
+
+        // Limit to 20 key moments
+        this.keyMoments = this.keyMoments.slice(0, 20);
+        this.detectedEventsCount.textContent = `${this.keyMoments.length} moments`;
+        this.markerBadgeCount.textContent = this.keyMoments.length;
+        this.renderKeyMomentsDrawer();
+      }
+
+      renderKeyMomentsDrawer() {
+        this.eventsList.innerHTML = '';
+        if (this.keyMoments.length === 0) {
+          this.eventsList.innerHTML = `
+            <div class="text-center py-8 text-slate-500 text-xs">
+              <i class="fa-solid fa-flag text-2xl mb-2 text-slate-600 block"></i>
+              No distinct shell milestones detected.
+            </div>`;
+          return;
+        }
+
+        this.keyMoments.forEach((km) => {
+          const item = document.createElement('div');
+          item.className = 'p-2 rounded-lg bg-slate-950/70 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 cursor-pointer transition flex items-center justify-between text-xs group';
+          item.innerHTML = `
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 shrink-0"></span>
+              <span class="font-mono-term text-slate-200 truncate group-hover:text-white">$ ${km.title}</span>
+            </div>
+            <span class="font-mono-term text-[11px] text-slate-400 group-hover:text-cyan-400 shrink-0 ml-2">${this.formatTime(km.time)}</span>
+          `;
+          item.addEventListener('click', () => {
+            this.seek(km.time);
+            this.showToast(`Jumped to: $ ${km.title}`, 'forward');
+          });
+          this.eventsList.appendChild(item);
+        });
+      }
+
+      renderMarkerPins() {
+        this.markersContainer.innerHTML = '';
+        if (this.totalDuration <= 0) return;
+
+        this.keyMoments.forEach((km) => {
+          const pin = document.createElement('div');
+          const pct = Math.max(0, Math.min(100, (km.time / this.totalDuration) * 100));
+          pin.className = 'absolute w-1.5 h-3 bg-amber-400/90 rounded-sm -translate-x-1/2 pointer-events-auto cursor-pointer hover:scale-150 hover:bg-cyan-400 transition-transform shadow-sm';
+          pin.style.left = `${pct}%`;
+          pin.title = `${this.formatTime(km.time)} - $ ${km.title}`;
+          pin.addEventListener('click', (e) => {
+            e.stopPropagation();
+            this.seek(km.time);
+          });
+          this.markersContainer.appendChild(pin);
+        });
+      }
+
+      renderActivityHeatmap() {
+        const cvs = this.heatmapCanvas;
+        if (!cvs) return;
+        const dpr = window.devicePixelRatio || 1;
+        const w = cvs.clientWidth || 600;
+        const h = 8;
+        cvs.width = w * dpr;
+        cvs.height = h * dpr;
+
+        const ctx = cvs.getContext('2d');
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, w, h);
+
+        if (this.events.length === 0 || this.totalDuration <= 0.001) return;
+
+        const numBins = Math.min(150, Math.floor(w / 4));
+        const bins = new Float32Array(numBins);
+        let maxDensity = 0;
+
+        for (const ev of this.events) {
+          if (ev.type !== 'o') continue;
+          const ratio = Math.max(0, Math.min(1, ev.time / this.totalDuration));
+          const binIdx = Math.min(numBins - 1, Math.floor(ratio * numBins));
+          bins[binIdx] += (ev.data ? ev.data.length : 1);
+          if (bins[binIdx] > maxDensity) maxDensity = bins[binIdx];
+        }
+
+        if (maxDensity <= 0) return;
+
+        const barW = w / numBins;
+        for (let b = 0; b < numBins; b++) {
+          const norm = Math.min(1, bins[b] / maxDensity);
+          ctx.fillStyle = `rgba(56, 189, 248, ${0.15 + (norm * 0.7)})`;
+          ctx.fillRect(b * barW, h - (norm * h), barW - 0.5, norm * h);
+        }
+      }
+
+      /**
+       * High-Resolution Snapshot Generator (.png)
+       */
+      exportSnapshotPng() {
+        const buffer = this.term.buffer.active;
+        const cols = this.term.cols;
+        const rows = this.term.rows;
+
+        const charW = 10;
+        const charH = 19;
+        const padX = 28;
+        const padY = 32;
+        const titleBarH = 40;
+
+        const dpr = window.devicePixelRatio || 1;
+        const baseWidth = Math.round((cols * charW) + (padX * 2));
+        const baseHeight = Math.round((rows * charH) + (padY * 2) + titleBarH);
+
+        const canvas = document.createElement('canvas');
+        canvas.width = baseWidth * dpr;
+        canvas.height = baseHeight * dpr;
+
+        const ctx = canvas.getContext('2d');
+        ctx.scale(dpr, dpr);
+
+        // Terminal background & outer shadow
+        const theme = this.term.options.theme || this.themes['tokyo-night'];
+        ctx.fillStyle = theme.background || '#1a1b26';
+        ctx.beginPath();
+        if (typeof ctx.roundRect === 'function') {
+          ctx.roundRect(0, 0, baseWidth, baseHeight, 14);
+        } else {
+          ctx.rect(0, 0, baseWidth, baseHeight);
+        }
+        ctx.fill();
+
+        // Titlebar Background
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+        ctx.beginPath();
+        if (typeof ctx.roundRect === 'function') {
+          ctx.roundRect(0, 0, baseWidth, titleBarH, [14, 14, 0, 0]);
+        } else {
+          ctx.rect(0, 0, baseWidth, titleBarH);
+        }
+        ctx.fill();
+
+        // Traffic lights
+        const lights = ['#ef4444', '#f59e0b', '#10b981'];
+        lights.forEach((col, idx) => {
+          ctx.beginPath();
+          ctx.arc(20 + (idx * 16), titleBarH / 2, 5, 0, Math.PI * 2);
+          ctx.fillStyle = col;
+          ctx.fill();
+        });
+
+        // Titlebar Title
+        ctx.font = '500 12px "Fira Code", monospace';
+        ctx.fillStyle = '#94a3b8';
+        const titleStr = this.header.title || 'Terminal Snapshot';
+        ctx.fillText(titleStr.slice(0, 45), 75, 25);
+
+        // Render buffer text & colors
+        ctx.font = '14px "Fira Code", monospace';
+        ctx.textBaseline = 'top';
+
+        const startRow = Math.max(0, buffer.viewportY);
+        for (let r = 0; r < rows; r++) {
+          const line = buffer.getLine(startRow + r);
+          if (!line) continue;
+
+          for (let c = 0; c < cols; c++) {
+            const cell = line.getCell(c);
+            if (!cell) continue;
+
+            const char = cell.getChars();
+            const charWidth = cell.getWidth() || 1;
+            const x = padX + (c * charW);
+            const y = padY + titleBarH + (r * charH);
+
+            // Custom Backgrounds
+            const bgMode = cell.getBgColorMode();
+            if (bgMode !== 0) {
+              ctx.fillStyle = cell.getBgColor() ? this.get256Color(cell.getBgColor()) : 'transparent';
+              ctx.fillRect(x, y, charW * charWidth, charH);
+            }
+
+            // Foreground Text
+            if (char && char.trim() !== '') {
+              const fgMode = cell.getFgColorMode();
+              ctx.fillStyle = (fgMode !== 0 && cell.getFgColor()) ? this.get256Color(cell.getFgColor()) : (theme.foreground || '#a9b1d6');
+              ctx.fillText(char, x, y + 1);
+            }
+          }
+        }
+
+        // Download PNG
+        canvas.toBlob((blob) => {
+          if (!blob) return;
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `terminal-snapshot-${Math.round(this.currentTime)}s.png`;
+          a.click();
+          URL.revokeObjectURL(url);
+          this.showToast('Snapshot exported (.png)', 'camera');
+        });
+      }
+
+      get256Color(num) {
+        if (num > 255) {
+          // 24-bit TrueColor unpacking
+          const r = (num >> 16) & 255;
+          const g = (num >> 8) & 255;
+          const b = num & 255;
+          return `rgb(${r},${g},${b})`;
+        }
+        const ansiMap = [
+          '#000000', '#cd0000', '#00cd00', '#cdcd00', '#0000ee', '#cd00cd', '#00cdcd', '#e5e5e5',
+          '#7f7f7f', '#ff0000', '#00ff00', '#ffff00', '#5c5cff', '#ff00ff', '#00ffff', '#ffffff'
+        ];
+        return ansiMap[num] || '#38bdf8';
+      }
+
+      /**
+       * In-Browser Animated GIF Export via gifshot
+       */
+      async exportAnimatedGif() {
+        if (!window.gifshot) {
+          this.showToast('GIF engine is loading, please try again in a moment', 'triangle-exclamation');
+          return;
+        }
+
+        const startT = (this.loopA !== null) ? this.loopA : 0;
+        const endT = (this.loopB !== null) ? this.loopB : Math.min(this.totalDuration, startT + 10);
+        const duration = Math.max(0.5, endT - startT);
+
+        if (duration > 30) {
+          this.showToast('GIF export slice capped to maximum 30 seconds', 'triangle-exclamation');
+        }
+
+        const wasPlaying = this.isPlaying;
+        const origTime = this.currentTime;
+        this.pause();
+
+        this.gifProgressOverlay.classList.remove('hidden');
+        this.gifProgressBar.style.width = '10%';
+        this.gifProgressText.textContent = `Preparing frames from ${this.formatTime(startT)} to ${this.formatTime(endT)}...`;
+
+        const fps = 10;
+        const totalFrames = Math.max(1, Math.min(150, Math.round(duration * fps)));
+        const step = duration / totalFrames;
+        const frameImages = [];
+
+        try {
+          const offCanvas = document.createElement('canvas');
+          const cols = this.term.cols;
+          const rows = this.term.rows;
+          const charW = 9;
+          const charH = 17;
+          offCanvas.width = (cols * charW) + 20;
+          offCanvas.height = (rows * charH) + 20;
+          const offCtx = offCanvas.getContext('2d');
+          if (!offCtx) throw new Error('Could not create 2D offscreen canvas context');
+
+          for (let f = 0; f < totalFrames; f++) {
+            const frameTime = startT + (f * step);
+            this.seek(frameTime);
+            await new Promise(r => setTimeout(r, 16)); // Yield to allow xterm buffer flush
+
+            // Draw current terminal buffer to offCanvas
+            offCtx.fillStyle = '#1a1b26';
+            offCtx.fillRect(0, 0, offCanvas.width, offCanvas.height);
+            offCtx.font = '13px "Fira Code", monospace';
+            offCtx.textBaseline = 'top';
+
+            const buffer = this.term.buffer.active;
+            const startRow = Math.max(0, buffer.viewportY);
+            for (let r = 0; r < rows; r++) {
+              const line = buffer.getLine(startRow + r);
+              if (!line) continue;
+              for (let c = 0; c < cols; c++) {
+                const cell = line.getCell(c);
+                if (!cell) continue;
+                const ch = cell.getChars();
+                if (ch && ch.trim() !== '') {
+                  offCtx.fillStyle = '#a9b1d6';
+                  offCtx.fillText(ch, 10 + (c * charW), 10 + (r * charH));
+                }
+              }
+            }
+
+            frameImages.push(offCanvas.toDataURL('image/png'));
+            const pct = Math.round(((f + 1) / totalFrames) * 60);
+            this.gifProgressBar.style.width = `${pct}%`;
+            this.gifProgressText.textContent = `Captured frame ${f + 1}/${totalFrames}`;
+          }
+
+          this.gifProgressText.textContent = 'Compiling GIF via Web Worker...';
+          this.gifProgressBar.style.width = '75%';
+
+          window.gifshot.createGIF({
+            images: frameImages,
+            gifWidth: offCanvas.width,
+            gifHeight: offCanvas.height,
+            interval: 1 / fps,
+            numWorkers: 2
+          }, (obj) => {
+            this.gifProgressOverlay.classList.add('hidden');
+            this.seek(origTime);
+            if (wasPlaying) this.play();
+
+            if (!obj.error) {
+              const a = document.createElement('a');
+              a.href = obj.image;
+              a.download = `terminal-${Math.round(startT)}s-${Math.round(endT)}s.gif`;
+              a.click();
+              this.showToast('Animated GIF generated & downloaded!', 'film');
+            } else {
+              this.showToast('Failed to compile GIF: ' + obj.errorMsg, 'triangle-exclamation');
+            }
+          });
+        } catch (err) {
+          this.gifProgressOverlay.classList.add('hidden');
+          this.seek(origTime);
+          this.showToast('GIF export failed: ' + err.message, 'triangle-exclamation');
+        }
+      }
+
+      /**
+       * Trim and Download Slice as valid .cast v2 file
+       */
+      trimAndDownloadCast() {
+        const startT = (this.loopA !== null) ? this.loopA : 0;
+        const endT = (this.loopB !== null) ? this.loopB : this.totalDuration;
+
+        if (endT <= startT) {
+          this.showToast('Invalid loop selection: end must be after start', 'triangle-exclamation');
+          return;
+        }
+
+        const trimmedEvents = [];
+        let minTime = null;
+
+        for (const ev of this.events) {
+          if (ev.time >= startT && ev.time <= endT) {
+            if (minTime === null) minTime = ev.time;
+            trimmedEvents.push([
+              Number((ev.time - startT).toFixed(3)),
+              ev.type,
+              ev.data
+            ]);
+          }
+        }
+
+        if (trimmedEvents.length === 0) {
+          this.showToast('No events in selected slice to trim', 'triangle-exclamation');
+          return;
+        }
+
+        const newHeader = {
+          version: 2,
+          width: this.header.width || 80,
+          height: this.header.height || 24,
+          title: `${this.header.title || 'Session'} (Trimmed)`,
+          duration: Number((endT - startT).toFixed(3))
+        };
+
+        const outputLines = [JSON.stringify(newHeader)];
+        trimmedEvents.forEach(tuple => outputLines.push(JSON.stringify(tuple)));
+        const finalCast = outputLines.join('\n');
+
+        const blob = new Blob([finalCast], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `trimmed-${Math.round(startT)}s-${Math.round(endT)}s.cast`;
+        a.click();
+        URL.revokeObjectURL(url);
+        this.showToast(`Trimmed .cast file downloaded (${this.formatTime(endT - startT)})`, 'scissors');
+      }
+
+      /**
+       * Clipboard & Transcript Generation
+       */
+      copyBufferText() {
+        const buffer = this.term.buffer.active;
+        const rows = this.term.rows;
+        const startRow = Math.max(0, buffer.viewportY);
+        let screenText = '';
+
+        for (let r = 0; r < rows; r++) {
+          const line = buffer.getLine(startRow + r);
+          if (line) {
+            screenText += line.translateToString(true) + '\n';
+          }
+        }
+
+        this.copyToClipboard(screenText.trimEnd());
+        this.showToast('Visible screen buffer copied to clipboard', 'copy');
+      }
+
+      generateTranscript() {
+        const scope = document.querySelector('input[name="exportScope"]:checked')?.value || 'current';
+        const format = document.querySelector('input[name="exportFormat"]:checked')?.value || 'md';
+        const includeTimestamps = document.getElementById('exportOptTimestamps')?.checked;
+        const stripAnsi = document.getElementById('exportOptStripAnsi')?.checked;
+        const codeLang = document.getElementById('exportCodeLang')?.value || 'bash';
+
+        const cleanText = (s) => {
+          if (!stripAnsi) return s;
+          return s
+            .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, '')
+            .replace(/\x1b\([AB0-2]/g, '')
+            .replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, '')
+            .replace(/[\u001b\u009b][[()#;?]*(?:[0-9]{1,4}(?:;[0-9]{0,4})*)?[0-9A-ORZcf-nqry=><]/g, '')
+            .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, ''); // Strip residual control/bell/backspace codes
+        };
+
+        const title = (this.header.title || 'Terminal Session Recording').trim();
+        let bodyContent = '';
+
+        if (scope === 'current') {
+          const buffer = this.term.buffer.active;
+          const rows = this.term.rows;
+          const startRow = Math.max(0, buffer.viewportY);
+          const lines = [];
+
+          for (let r = 0; r < rows; r++) {
+            const line = buffer.getLine(startRow + r);
+            if (line) {
+              const text = cleanText(line.translateToString(true));
+              if (text.trim() || r < rows - 1) {
+                const prefix = includeTimestamps ? `[${this.formatTime(this.currentTime)}] ` : '';
+                lines.push(prefix + text);
+              }
+            }
+          }
+          bodyContent = lines.join('\n');
+        } else {
+          // Entire Session
+          const lines = [];
+          for (const ev of this.events) {
+            if (ev.type === 'o') {
+              const text = cleanText(ev.data).replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+              const prefix = includeTimestamps ? `[${this.formatTime(ev.time)}] ` : '';
+              lines.push(prefix + text);
+            }
+          }
+          bodyContent = lines.join('');
+        }
+
+        if (format === 'md') {
+          const fence = bodyContent.includes('```') ? '````' : '```';
+          return `# ${title}\n\n*Recorded Duration: ${this.formatTime(this.totalDuration)}*\n\n### Terminal Output Transcript\n\n${fence}${codeLang}\n${bodyContent.trimEnd()}\n${fence}\n`;
+        } else if (format === 'html') {
+          return this.generateStandalonePlayerHtml();
+        } else {
+          return bodyContent.trimEnd();
+        }
+      }
+
+      copyTranscriptToClipboard() {
+        const text = this.generateTranscript();
+        this.copyToClipboard(text);
+        this.exportModal.classList.add('hidden');
+        this.showToast('Transcript copied to clipboard', 'copy');
+      }
+
+      downloadTranscript() {
+        const format = document.querySelector('input[name="exportFormat"]:checked')?.value || 'md';
+        const content = this.generateTranscript();
+        const ext = format === 'md' ? 'md' : (format === 'html' ? 'html' : 'txt');
+        const mime = format === 'html' ? 'text/html' : 'text/plain';
+
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `terminal-transcript.${ext}`;
+        a.click();
+        URL.revokeObjectURL(url);
+        this.exportModal.classList.add('hidden');
+        this.showToast(`Downloaded transcript (.${ext})`, 'download');
+      }
+
+      generateStandalonePlayerHtml() {
+        const title = (this.header.title || 'Terminal Replay').replace(/[<>&"]/g, '');
+        const castRaw = JSON.stringify(this.events);
+        const headerRaw = JSON.stringify(this.header);
+
+        return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>${title}</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/xterm/5.3.0/xterm.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xterm/5.3.0/xterm.min.js"><\/script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xterm/5.3.0/addon-fit/addon-fit.min.js"><\/script>
+  <style>
+    body { background: #0f172a; color: #f8fafc; font-family: sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin: 0; }
+    .box { background: #1e293b; border-radius: 12px; border: 1px solid #334155; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.5); overflow: hidden; max-width: 900px; width: 95%; }
+    .bar { background: #0f172a; padding: 10px 16px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #334155; }
+    .lights { display: flex; gap: 6px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; }
+    #term { padding: 12px; }
+    .ctrls { background: #0f172a; padding: 10px 16px; display: flex; align-items: center; gap: 12px; border-top: 1px solid #334155; }
+    button { background: #38bdf8; border: none; color: #0f172a; font-weight: bold; padding: 6px 14px; border-radius: 6px; cursor: pointer; }
+    input[type=range] { flex: 1; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <div class="bar">
+      <div class="lights"><div class="dot" style="background:#ef4444"></div><div class="dot" style="background:#f59e0b"></div><div class="dot" style="background:#10b981"></div></div>
+      <span style="font-size:12px;color:#94a3b8">${title}</span>
+    </div>
+    <div id="term"></div>
+    <div class="ctrls">
+      <button id="pBtn">Play</button>
+      <input type="range" id="scrb" min="0" max="100" value="0" step="0.1">
+      <span id="tm" style="font-size:12px;font-family:monospace;color:#94a3b8">00:00</span>
+    </div>
+  </div>
+  <script>
+    const events = ${castRaw};
+    const header = ${headerRaw};
+    const dur = events.length ? events[events.length - 1].time : 0;
+    const term = new Terminal({ fontFamily: 'monospace', fontSize: 14, theme: { background: '#1e293b' } });
+    const fit = new FitAddon.FitAddon();
+    term.loadAddon(fit);
+    term.open(document.getElementById('term'));
+    fit.fit();
+
+    let curT = 0, curIdx = 0, playing = false, lastT = 0;
+    const pBtn = document.getElementById('pBtn');
+    const scrb = document.getElementById('scrb');
+    const tm = document.getElementById('tm');
+    scrb.max = dur;
+
+    function fmt(s) { const m = Math.floor(s/60); return String(m).padStart(2,'0') + ':' + String(Math.floor(s%60)).padStart(2,'0'); }
+    function seekTo(t) {
+      t = Math.max(0, Math.min(dur, t));
+      curT = t; scrb.value = t; tm.textContent = fmt(t);
+      term.reset(); curIdx = 0;
+      let buf = '';
+      for (let i = 0; i < events.length; i++) {
+        if (events[i].time <= t) { if (events[i].type === 'o') buf += events[i].data; curIdx = i + 1; } else break;
+      }
+      if (buf) term.write(buf);
+    }
+    function tick(now) {
+      if (!playing) return;
+      curT += (now - lastT) / 1000;
+      lastT = now;
+      if (curT >= dur) { curT = dur; playing = false; pBtn.textContent = 'Play'; }
+      while (curIdx < events.length && events[curIdx].time <= curT) {
+        if (events[curIdx].type === 'o') term.write(events[curIdx].data);
+        curIdx++;
+      }
+      scrb.value = curT; tm.textContent = fmt(curT);
+      if (playing) requestAnimationFrame(tick);
+    }
+    pBtn.onclick = () => {
+      if (playing) { playing = false; pBtn.textContent = 'Play'; }
+      else { if (curT >= dur) seekTo(0); playing = true; pBtn.textContent = 'Pause'; lastT = performance.now(); requestAnimationFrame(tick); }
+    };
+    scrb.oninput = (e) => seekTo(parseFloat(e.target.value));
+    seekTo(0);
+  <\/script>
+</body>
+</html>`;
+      }
+
+      copyToClipboard(text) {
+        if (!text) return;
+        if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard.writeText(text).catch(() => {
+            this.fallbackExecCopy(text);
+          });
+        } else {
+          this.fallbackExecCopy(text);
+        }
+      }
+
+      fallbackExecCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.top = '-9999px';
+        ta.style.left = '-9999px';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        try {
+          document.execCommand('copy');
+        } catch (e) {
+          console.warn('Clipboard copy failed:', e);
+        }
+        document.body.removeChild(ta);
+      }
+
+      copyShareLink() {
+        const url = new URL(window.location.href);
+        url.hash = `t=${Math.round(this.currentTime)}`;
+        this.copyToClipboard(url.toString());
+        this.showToast(`Share link copied (#t=${Math.round(this.currentTime)})`, 'link');
+      }
+
+      checkUrlDeepLink() {
+        const hash = window.location.hash;
+        if (!hash) return;
+        const match = hash.match(/t=([0-9\.\:ms]+)/);
+        if (match && match[1]) {
+          const raw = match[1];
+          let seekSec = 0;
+          if (raw.includes(':')) {
+            const parts = raw.split(':').map(Number);
+            seekSec = (parts[0] * 60) + (parts[1] || 0);
+          } else if (raw.includes('m') || raw.includes('s')) {
+            const mMatch = raw.match(/([0-9\.]+)m/);
+            const sMatch = raw.match(/([0-9\.]+)s/);
+            seekSec = (mMatch ? parseFloat(mMatch[1]) * 60 : 0) + (sMatch ? parseFloat(sMatch[1]) : 0);
+          } else {
+            seekSec = parseFloat(raw);
+          }
+
+          let retries = 0;
+          const pollSeek = () => {
+            if (this.totalDuration > 0) {
+              this.seek(seekSec);
+            } else if (retries < 25) {
+              retries++;
+              setTimeout(pollSeek, 100);
+            }
+          };
+          pollSeek();
+        }
+      }
+
+      toggleFullscreen() {
+        const frame = document.getElementById('terminalWindowFrame');
+        if (!document.fullscreenElement) {
+          frame.requestFullscreen?.().catch(() => {});
+        } else {
+          document.exitFullscreen?.().catch(() => {});
+        }
+      }
+
+      toggleEventsDrawer(forceOpen) {
+        const isOpen = !this.eventsDrawer.classList.contains('translate-x-full');
+        const nextState = (forceOpen !== undefined) ? forceOpen : !isOpen;
+        if (nextState) {
+          this.eventsDrawer.classList.remove('translate-x-full');
+        } else {
+          this.eventsDrawer.classList.add('translate-x-full');
+        }
+      }
+
+      toggleSearchBar(show) {
+        if (show) {
+          this.searchBarOverlay.classList.remove('hidden');
+          this.searchInput.focus();
+        } else {
+          this.searchBarOverlay.classList.add('hidden');
+          this.searchAddon.clearDecorations?.();
+          this.term.focus();
+        }
+      }
+
+      openMetaModal() {
+        const h = this.header || {};
+        this.metaContent.innerHTML = `
+          <div><span class="text-slate-500">format_version:</span> <span class="text-cyan-400">${h.version || 2}</span></div>
+          <div><span class="text-slate-500">dimensions:</span> <span class="text-white">${h.width || 80} cols × ${h.height || 24} rows</span></div>
+          <div><span class="text-slate-500">title:</span> <span class="text-white">${h.title || 'Untitled'}</span></div>
+          <div><span class="text-slate-500">duration:</span> <span class="text-white">${this.formatTime(this.totalDuration)} (${this.totalDuration.toFixed(2)}s)</span></div>
+          <div><span class="text-slate-500">event_count:</span> <span class="text-white">${this.events.length}</span></div>
+          <div><span class="text-slate-500">shell:</span> <span class="text-slate-300">${h.env?.SHELL || 'Unknown'}</span></div>
+          <div><span class="text-slate-500">terminal_type:</span> <span class="text-slate-300">${h.env?.TERM || 'xterm-256color'}</span></div>
+        `;
+        this.metaModal.classList.remove('hidden');
+      }
+
+      showToast(msg, icon = 'check') {
+        const toast = document.getElementById('toast');
+        const toastMsg = document.getElementById('toastMsg');
+        const toastIcon = document.getElementById('toastIcon');
+
+        toastMsg.textContent = msg;
+        toastIcon.className = `fa-solid fa-${icon} text-cyan-400 text-xs`;
+        toast.classList.remove('translate-y-20', 'opacity-0');
+
+        clearTimeout(this._toastTimeout);
+        this._toastTimeout = setTimeout(() => {
+          toast.classList.add('translate-y-20', 'opacity-0');
+        }, 2400);
+      }
+
+      formatTime(sec) {
+        sec = Math.max(0, sec || 0);
+        const m = Math.floor(sec / 60);
+        const s = Math.floor(sec % 60);
+        return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      }
+
+      /**
+       * Built-in Realistic Mock Data Samples
+       */
+      loadSampleData(sampleId) {
+        if (sampleId === 'neofetch') {
+          const header = { version: 2, width: 80, height: 24, title: "neofetch-system-info.cast" };
+          const data = [
+            JSON.stringify(header),
+            JSON.stringify([0.1, "o", "\x1b[?2004h\x1b[38;5;81muser@station\x1b[0m:\x1b[38;5;214m~\x1b[0m$ "]),
+            JSON.stringify([0.4, "o", "f"]),
+            JSON.stringify([0.5, "o", "a"]),
+            JSON.stringify([0.6, "o", "s"]),
+            JSON.stringify([0.7, "o", "t"]),
+            JSON.stringify([0.8, "o", "f"]),
+            JSON.stringify([0.9, "o", "e"]),
+            JSON.stringify([1.0, "o", "t"]),
+            JSON.stringify([1.1, "o", "c"]),
+            JSON.stringify([1.2, "o", "h"]),
+            JSON.stringify([1.4, "o", "\r\n"]),
+            JSON.stringify([1.6, "o", "\x1b[38;5;81m       _,met$$$$$gg.          \x1b[38;5;214muser\x1b[0m@\x1b[38;5;214mstation\x1b[0m\r\n"]),
+            JSON.stringify([1.7, "o", "\x1b[38;5;81m    ,g$$$$$$$$$$$$$$$P.       \x1b[0m-------------------\r\n"]),
+            JSON.stringify([1.8, "o", "\x1b[38;5;81m  ,g$$P\"\"       \"\"\"Y$$.\".     \x1b[38;5;81mOS\x1b[0m: Debian GNU/Linux 12 (bookworm) x86_64\r\n"]),
+            JSON.stringify([1.9, "o", "\x1b[38;5;81m ,$$P'              `$$$.     \x1b[38;5;81mHost\x1b[0m: ThinkPad X1 Carbon Gen 10\r\n"]),
+            JSON.stringify([2.0, "o", "\x1b[38;5;81m',$$P       ,ggs.     `$$b:   \x1b[38;5;81mKernel\x1b[0m: 6.5.0-generic\r\n"]),
+            JSON.stringify([2.1, "o", "\x1b[38;5;81m`d$$'     ,$P\"'   .    $$$    \x1b[38;5;81mUptime\x1b[0m: 14 days, 3 hours, 22 mins\r\n"]),
+            JSON.stringify([2.2, "o", "\x1b[38;5;81m $$P      d$'     ,    $$P    \x1b[38;5;81mShell\x1b[0m: zsh 5.9 (x86_64-debian-linux-gnu)\r\n"]),
+            JSON.stringify([2.3, "o", "\x1b[38;5;81m $$:      $$.   -    ,d$$'    \x1b[38;5;81mTerminal\x1b[0m: CastStudio-Pro\r\n"]),
+            JSON.stringify([2.4, "o", "\x1b[38;5;81m $$;      Y$b._   _,d$P'      \x1b[38;5;81mCPU\x1b[0m: 12th Gen Intel i7-1260P (16) @ 4.700GHz\r\n"]),
+            JSON.stringify([2.5, "o", "\x1b[38;5;81m Y$$.    `.`\"Y$$$$P\"'         \x1b[38;5;81mMemory\x1b[0m: 6412MiB / 31802MiB\r\n"]),
+            JSON.stringify([2.7, "o", "\r\n\x1b[40m   \x1b[41m   \x1b[42m   \x1b[43m   \x1b[44m   \x1b[45m   \x1b[46m   \x1b[47m   \x1b[0m\r\n"]),
+            JSON.stringify([3.1, "o", "\x1b[38;5;81muser@station\x1b[0m:\x1b[38;5;214m~\x1b[0m$ "]),
+            JSON.stringify([3.4, "o", "u"]),
+            JSON.stringify([3.5, "o", "n"]),
+            JSON.stringify([3.6, "o", "a"]),
+            JSON.stringify([3.7, "o", "m"]),
+            JSON.stringify([3.8, "o", "e"]),
+            JSON.stringify([3.9, "o", " "]),
+            JSON.stringify([4.0, "o", "-"]),
+            JSON.stringify([4.1, "o", "a"]),
+            JSON.stringify([4.3, "o", "\r\nLinux station 6.5.0-generic #29-Debian SMP PREEMPT_DYNAMIC x86_64 GNU/Linux\r\n"]),
+            JSON.stringify([4.6, "o", "\x1b[38;5;81muser@station\x1b[0m:\x1b[38;5;214m~\x1b[0m$ "])
+          ];
+          this.loadCastData(data.join('\n'), 'fastfetch-demo.cast');
+        } else if (sampleId === 'docker') {
+          const header = { version: 2, width: 80, height: 24, title: "docker-compose-build.cast" };
+          const data = [
+            JSON.stringify(header),
+            JSON.stringify([0.1, "o", "\x1b[38;5;76m➜\x1b[0m \x1b[38;5;81mapp\x1b[0m \x1b[38;5;244mgit:(main)\x1b[0m $ "]),
+            JSON.stringify([0.5, "o", "docker compose up -d --build\r\n"]),
+            JSON.stringify([0.9, "o", "\x1b[38;5;244m[+] Building 2.4s (12/12) FINISHED\x1b[0m\r\n"]),
+            JSON.stringify([1.2, "o", " => [internal] load build definition from Dockerfile\r\n"]),
+            JSON.stringify([1.5, "o", " => => transferring dockerfile: 322B done\r\n"]),
+            JSON.stringify([1.9, "o", " => [1/4] FROM docker.io/library/node:20-alpine\r\n"]),
+            JSON.stringify([2.2, "o", " => [2/4] WORKDIR /app\r\n"]),
+            JSON.stringify([2.6, "o", " => [3/4] COPY package*.json ./\r\n"]),
+            JSON.stringify([3.0, "o", " => [4/4] RUN npm ci --omit=dev\r\n"]),
+            JSON.stringify([3.4, "o", " => exporting to image\r\n"]),
+            JSON.stringify([3.7, "o", "\x1b[38;5;76m[+] Running 3/3\x1b[0m\r\n"]),
+            JSON.stringify([3.9, "o", " ✔ Network app_default     \x1b[38;5;76mCreated\x1b[0m\r\n"]),
+            JSON.stringify([4.1, "o", " ✔ Container app-redis-1    \x1b[38;5;76mStarted\x1b[0m\r\n"]),
+            JSON.stringify([4.3, "o", " ✔ Container app-server-1   \x1b[38;5;76mStarted\x1b[0m\r\n"]),
+            JSON.stringify([4.7, "o", "\x1b[38;5;76m➜\x1b[0m \x1b[38;5;81mapp\x1b[0m \x1b[38;5;244mgit:(main)\x1b[0m $ "])
+          ];
+          this.loadCastData(data.join('\n'), 'docker-build.cast');
+        } else if (sampleId === 'htop') {
+          const header = { version: 2, width: 80, height: 24, title: "htop-monitor.cast" };
+          const data = [
+            JSON.stringify(header),
+            JSON.stringify([0.1, "o", "\x1b[?2004huser@node1:~$ htop\r\n"]),
+            JSON.stringify([0.4, "o", "\x1b[H\x1b[J"]),
+            JSON.stringify([0.5, "o", "  \x1b[36m1\x1b[0m  [||||||||||||||||||||||||||||               48.2%]   Tasks: \x1b[32m142\x1b[0m, \x1b[36m89\x1b[0m thr; \x1b[31m1\x1b[0m running\r\n"]),
+            JSON.stringify([0.6, "o", "  \x1b[36m2\x1b[0m  [||||||||||                                 18.1%]   Load average: \x1b[32m0.54\x1b[0m \x1b[32m0.48\x1b[0m \x1b[32m0.39\x1b[0m\r\n"]),
+            JSON.stringify([0.7, "o", "  \x1b[36mMem\x1b[0m[|||||||||||||||||||||||||||||         3.42G/15.5G]   Uptime: \x1b[32m4 days, 12:41:09\x1b[0m\r\n"]),
+            JSON.stringify([0.8, "o", "  \x1b[36mSwp\x1b[0m[                                           0K/2.00G]\r\n\r\n"]),
+            JSON.stringify([0.9, "o", "  \x1b[30;46m  PID USER      PRI  NI  VIRT   RES   SHR S CPU%  MEM%   TIME+  Command         \x1b[0m\r\n"]),
+            JSON.stringify([1.0, "o", "   1042 postgres   20   0  380M   84M   62M S  4.2   0.5  2:14.39 postgres: worker\r\n"]),
+            JSON.stringify([1.1, "o", "   2891 node       20   0  982M  182M   44M S  3.1   1.1  8:45.10 node server.js  \r\n"]),
+            JSON.stringify([1.2, "o", "   3120 redis      20   0   68M   18M   12M S  1.0   0.1  0:52.01 redis-server    \r\n"]),
+            JSON.stringify([2.0, "o", "\x1b[H  \x1b[36m1\x1b[0m  [||||||||||||||||||||||||||||||||||         54.8%]"]),
+            JSON.stringify([3.2, "o", "\x1b[H  \x1b[36m1\x1b[0m  [||||||||||||||||||||                       32.1%]"]),
+            JSON.stringify([4.0, "o", "\x1b[24;1H\x1b[30;47mF1\x1b[0mHelp  \x1b[30;47mF2\x1b[0mSetup \x1b[30;47mF3\x1b[0mSearch \x1b[30;47mF4\x1b[0mFilter \x1b[30;47mF9\x1b[0mKill  \x1b[30;47mF10\x1b[0mQuit\x1b[0m"])
+          ];
+          this.loadCastData(data.join('\n'), 'htop-processes.cast');
+        } else {
+          // Git workflow
+          const header = { version: 2, width: 80, height: 24, title: "git-rebase-flow.cast" };
+          const data = [
+            JSON.stringify(header),
+            JSON.stringify([0.1, "o", "\x1b[38;5;81m~/project\x1b[0m (\x1b[38;5;203mfeature/api\x1b[0m) $ "]),
+            JSON.stringify([0.4, "o", "git fetch origin main\r\n"]),
+            JSON.stringify([0.9, "o", "From github.com:org/project\r\n * branch            main       -> FETCH_HEAD\r\n"]),
+            JSON.stringify([1.3, "o", "\x1b[38;5;81m~/project\x1b[0m (\x1b[38;5;203mfeature/api\x1b[0m) $ "]),
+            JSON.stringify([1.7, "o", "git rebase origin/main\r\n"]),
+            JSON.stringify([2.2, "o", "Successfully rebased and updated refs/heads/feature/api.\r\n"]),
+            JSON.stringify([2.6, "o", "\x1b[38;5;81m~/project\x1b[0m (\x1b[38;5;203mfeature/api\x1b[0m) $ "]),
+            JSON.stringify([3.0, "o", "git status -s\r\n"]),
+            JSON.stringify([3.4, "o", " M src/controller.ts\r\n?? tests/api.spec.ts\r\n"]),
+            JSON.stringify([3.9, "o", "\x1b[38;5;81m~/project\x1b[0m (\x1b[38;5;203mfeature/api\x1b[0m) $ "])
+          ];
+          this.loadCastData(data.join('\n'), 'git-workflow.cast');
+        }
+      }
+    }
+
+    // Initialize application when DOM is ready and xterm is loaded
+    function startApp() {
+      let retries = 0;
+      const checkAndInit = () => {
+        if (window.Terminal || window.Terminal?.Terminal) {
+          window.player = new CastStudioPlayer();
+        } else if (retries < 30) {
+          retries++;
+          setTimeout(checkAndInit, 100);
+        } else {
+          console.error('Failed to load xterm.js dependency after waiting.');
+        }
+      };
+      checkAndInit();
+    }
+
+    if (document.readyState === 'loading') {
+      window.addEventListener('DOMContentLoaded', startApp);
+    } else {
+      startApp();
+    }
+  </script>
+</body>
+</html>
