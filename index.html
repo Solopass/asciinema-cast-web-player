@@ -1366,6 +1366,7 @@
 
       let headerObj = {};
       const parsedEvents = [];
+      const diagnostics = { malformedLines: [], rawTimestamps: [] };
       try {
         headerObj = JSON.parse(lines[0]);
       } catch {
@@ -1378,8 +1379,9 @@
 
       if (Array.isArray(headerObj.stdout)) {
         let cumulativeTime = 0;
-        headerObj.stdout.forEach(item => {
-          const dt = parseFloat(item[0]);
+        headerObj.stdout.forEach((item, idx) => {
+          const dt = parseFloat(item?.[0]);
+          diagnostics.rawTimestamps.push({ lineNumber: idx + 1, raw: item?.[0], value: dt, cumulative: Number.isFinite(dt) ? cumulativeTime + dt : NaN });
           if (!Number.isFinite(dt)) return;
           cumulativeTime += dt;
           parsedEvents.push({ time: cumulativeTime, type: 'o', data: item[1] });
@@ -1392,20 +1394,24 @@
           if (!line || line.startsWith('#')) continue;
           try {
             const tuple = JSON.parse(line);
-            if (Array.isArray(tuple) && tuple.length >= 3) {
-              const t = parseFloat(tuple[0]);
-              if (!Number.isFinite(t)) continue;
-              cumulativeTime = isV3 ? (cumulativeTime + t) : t;
-              parsedEvents.push({ time: cumulativeTime, type: tuple[1], data: tuple[2] });
+            if (!Array.isArray(tuple) || tuple.length < 3) {
+              diagnostics.malformedLines.push({ lineNumber: i + 1, raw: line.slice(0, 80) });
+              continue;
             }
+            const t = parseFloat(tuple[0]);
+            const nextCum = Number.isFinite(t) ? (isV3 ? (cumulativeTime + t) : t) : NaN;
+            diagnostics.rawTimestamps.push({ lineNumber: i + 1, raw: tuple[0], value: t, cumulative: nextCum });
+            if (!Number.isFinite(t)) continue;
+            cumulativeTime = nextCum;
+            parsedEvents.push({ time: cumulativeTime, type: tuple[1], data: tuple[2] });
           } catch {
-            // Ignore malformed line
+            diagnostics.malformedLines.push({ lineNumber: i + 1, raw: line.slice(0, 80) });
           }
         }
       }
 
       if (parsedEvents.length === 0) throw new Error('No valid terminal events found');
-      return { header: headerObj, events: parsedEvents };
+      return { header: headerObj, events: parsedEvents, diagnostics };
     }
 
     function extractCommandBlocks(events = [], promptPatternStr = null, errorPatternStr = null) {
@@ -1614,7 +1620,7 @@
       return { header: baseHeader, events: merged };
     }
 
-    function runCastIntegrityAudit(header = {}, events = []) {
+    function runCastIntegrityAudit(header = {}, events = [], meta = null) {
       const checks = [];
       const nativeV2Keys = new Set(['version', 'width', 'height', 'timestamp', 'idle_time_limit', 'command', 'title', 'env', 'theme', 'term', 'tags', 'stdout']);
 
@@ -1968,6 +1974,42 @@
         const findings = [];
         let status = 'pass';
         const validTypes = new Set(['o', 'i', 'r', 'm', 'x']);
+
+        if (meta?.malformedLines?.length) {
+          status = 'fail';
+          meta.malformedLines.slice(0, 3).forEach(ml => {
+            findings.push({
+              level: 'fail',
+              message: `Malformed event line #${ml.lineNumber}: ${ml.raw}`,
+              time: 0
+            });
+          });
+          if (meta.malformedLines.length > 3) {
+            findings.push({
+              level: 'fail',
+              message: `...and ${meta.malformedLines.length - 3} more malformed event line(s)`,
+              time: 0
+            });
+          }
+        }
+
+        if (meta?.rawTimestamps?.length) {
+          let rawBad = 0;
+          for (const rt of meta.rawTimestamps) {
+            if (!Number.isFinite(rt.value)) {
+              rawBad++;
+              status = 'fail';
+              if (rawBad <= 3) {
+                findings.push({
+                  level: 'fail',
+                  message: `Non-finite raw timestamp on line #${rt.lineNumber}: ${JSON.stringify(rt.raw)}`,
+                  time: 0
+                });
+              }
+            }
+          }
+        }
+
         let prevT = -Infinity;
         let backwardCount = 0;
         let badTimeCount = 0;
@@ -2006,11 +2048,16 @@
             if (badPayloadCount <= 3) {
               findings.push({ level: 'fail', message: `Non-string 'o' payload at event #${i + 1}`, time: Number.isFinite(ev.time) ? ev.time : 0 });
             }
-          } else if (ev.type === 'r' && (typeof ev.data !== 'string' || !/^\d+x\d+$/.test(ev.data))) {
-            badPayloadCount++;
-            status = 'fail';
-            if (badPayloadCount <= 3) {
-              findings.push({ level: 'fail', message: `Malformed 'r' resize payload "${ev.data}" at event #${i + 1}`, time: Number.isFinite(ev.time) ? ev.time : 0 });
+          } else if (ev.type === 'r') {
+            const rm = typeof ev.data === 'string' ? ev.data.match(/^(\d+)x(\d+)$/) : null;
+            const rc = rm ? parseInt(rm[1], 10) : 0;
+            const rr = rm ? parseInt(rm[2], 10) : 0;
+            if (!rm || rc <= 0 || rr <= 0) {
+              badPayloadCount++;
+              status = 'fail';
+              if (badPayloadCount <= 3) {
+                findings.push({ level: 'fail', message: `Malformed 'r' resize payload "${ev.data}" at event #${i + 1}`, time: Number.isFinite(ev.time) ? ev.time : 0 });
+              }
             }
           } else if (ev.type === 'o' && typeof ev.data === 'string') {
             const matches = ev.data.match(/(?:^|[^\r])\n/g);
@@ -3226,10 +3273,11 @@
           }
           this.pause();
 
-          const { header: headerObj, events: parsedEvents } = parseCastText(rawText);
+          const { header: headerObj, events: parsedEvents, diagnostics } = parseCastText(rawText);
 
           this.header = headerObj;
           this.events = parsedEvents;
+          this.lastParseDiagnostics = this._skipOriginalReset ? null : (diagnostics || null);
           this.totalDuration = Math.max(0.1, parsedEvents[parsedEvents.length - 1].time);
           this.hasLoadedCast = true;
 
@@ -3987,7 +4035,7 @@
         const label = document.getElementById('auditSourceLabel');
         if (label) label.textContent = useEditor ? '(Editor Buffer)' : '(Player Stream)';
 
-        const report = runCastIntegrityAudit(header, events);
+        const report = runCastIntegrityAudit(header, events, useEditor ? null : this.lastParseDiagnostics);
         document.getElementById('auditPassBadge').textContent = `${report.summary.pass} Pass`;
         document.getElementById('auditWarnBadge').textContent = `${report.summary.warn} Warn`;
         document.getElementById('auditFailBadge').textContent = `${report.summary.fail} Fail`;
@@ -4059,7 +4107,7 @@
           try {
             const text = await f.text();
             const parsed = parseCastText(text);
-            const audit = runCastIntegrityAudit(parsed.header, parsed.events);
+            const audit = runCastIntegrityAudit(parsed.header, parsed.events, parsed.diagnostics);
             const dur = parsed.events.length ? parsed.events[parsed.events.length - 1].time : 0;
             const topFlagObj = audit.checks.find(c => c.status === 'fail') || audit.checks.find(c => c.status === 'warn');
             this.triageItems.push({
