@@ -683,6 +683,9 @@
 
         // Drag & drop counter
         this.dragEnterCount = 0;
+        this.hasLoadedCast = false;
+        this.scrubRafId = null;
+        this.tick = this.tick.bind(this);
 
         // Themes dictionary
         this.themes = {
@@ -762,7 +765,9 @@
         }
 
         window.addEventListener('resize', () => {
-          this.fitAddon?.fit();
+          if (!this.hasLoadedCast) {
+            this.fitAddon?.fit();
+          }
           this.renderActivityHeatmap();
         });
       }
@@ -864,14 +869,18 @@
           });
         });
 
-        // Timeline scrubber
+        // Timeline scrubber (rAF-throttled to keep large-cast scrubbing responsive)
         this.timeScrubber.addEventListener('input', (e) => {
           const targetTime = parseFloat(e.target.value);
-          this.seek(targetTime);
+          if (this.scrubRafId) cancelAnimationFrame(this.scrubRafId);
+          this.scrubRafId = requestAnimationFrame(() => {
+            this.scrubRafId = null;
+            this.seek(targetTime);
+          });
         });
         this.timeScrubber.addEventListener('keydown', (e) => {
           // Let scrubber arrow keys scrub without bubbling to global +/-5s seek
-          if (['ArrowLeft', 'ArrowRight', 'Space'].includes(e.key)) {
+          if (['ArrowLeft', 'ArrowRight', ' '].includes(e.key)) {
             e.stopPropagation();
           }
         });
@@ -956,7 +965,9 @@
         // Font Switcher
         document.getElementById('fontSelect')?.addEventListener('change', (e) => {
           this.term.options.fontFamily = e.target.value;
-          this.fitAddon.fit();
+          if (!this.hasLoadedCast) {
+            this.fitAddon?.fit();
+          }
         });
 
         // Theme Switcher
@@ -1079,6 +1090,9 @@
             this.shortcutsModal.classList.toggle('hidden');
             return;
           }
+
+          // Do not intercept browser/OS shortcuts like Ctrl+C, Cmd+C, Ctrl+S
+          if (e.ctrlKey || e.metaKey || e.altKey) return;
 
           switch (e.key) {
             case 'ArrowLeft':
@@ -1213,7 +1227,6 @@
         }
 
         if (this.animationFrameId) cancelAnimationFrame(this.animationFrameId);
-        this.tick = this.tick.bind(this);
         this.animationFrameId = requestAnimationFrame(this.tick);
       }
 
@@ -1297,15 +1310,22 @@
 
         // Replay terminal buffer up to targetTime
         this.term.reset();
+        const initCols = parseInt(this.header.term?.cols || this.header.width || 80, 10);
+        const initRows = parseInt(this.header.term?.rows || this.header.height || 24, 10);
+        this.term.resize(initCols, initRows);
         this.currentEventIndex = 0;
 
-        let replayBuffer = '';
+        const chunks = [];
         for (let i = 0; i < this.events.length; i++) {
           const ev = this.events[i];
           if (ev.time <= targetTime) {
             if (ev.type === 'o') {
-              replayBuffer += ev.data;
+              chunks.push(ev.data);
             } else if (ev.type === 'r') {
+              if (chunks.length > 0) {
+                this.term.write(chunks.join(''));
+                chunks.length = 0;
+              }
               const [cols, rows] = ev.data.split('x').map(Number);
               if (cols && rows) this.term.resize(cols, rows);
             }
@@ -1315,8 +1335,8 @@
           }
         }
 
-        if (replayBuffer.length > 0) {
-          this.term.write(replayBuffer);
+        if (chunks.length > 0) {
+          this.term.write(chunks.join(''));
         }
         // Ensure viewport snaps cleanly to active content
         this.term.scrollToBottom();
@@ -1329,7 +1349,7 @@
           return;
         }
         let targetIdx = this.currentEventIndex - 2;
-        while (targetIdx > 0 && this.events[targetIdx].type !== 'o') {
+        while (targetIdx > 0 && (this.events[targetIdx].type !== 'o' || this.events[targetIdx].time >= this.currentTime)) {
           targetIdx--;
         }
         const targetTime = this.events[Math.max(0, targetIdx)].time;
@@ -1413,33 +1433,19 @@
           let headerObj = {};
           let parsedEvents = [];
 
-          // Try parsing line 1 as header
+          // Try parsing line 1 as header, fallback to multi-line JSON (v1)
           try {
             headerObj = JSON.parse(lines[0]);
           } catch (e) {
-            throw new Error('Invalid JSON header in .cast recording');
+            try {
+              headerObj = JSON.parse(rawText);
+            } catch (e2) {
+              throw new Error('Invalid JSON header in .cast recording');
+            }
           }
 
-          // Asciinema v2 format
-          if (headerObj.version === 2 || lines.length > 1) {
-            for (let i = 1; i < lines.length; i++) {
-              const line = lines[i].trim();
-              if (!line) continue;
-              try {
-                const tuple = JSON.parse(line);
-                if (Array.isArray(tuple) && tuple.length >= 3) {
-                  parsedEvents.push({
-                    time: parseFloat(tuple[0]),
-                    type: tuple[1],
-                    data: tuple[2]
-                  });
-                }
-              } catch (err) {
-                // Ignore single malformed lines
-              }
-            }
-          } else if (headerObj.stdout) {
-            // Asciinema v1 format fallback
+          if (Array.isArray(headerObj.stdout)) {
+            // Asciinema v1 format
             let cumulativeTime = 0;
             headerObj.stdout.forEach(item => {
               cumulativeTime += parseFloat(item[0]);
@@ -1449,6 +1455,28 @@
                 data: item[1]
               });
             });
+          } else {
+            // Asciinema v2 (absolute) & v3 (relative delta) formats
+            const isV3 = headerObj.version === 3;
+            let cumulativeTime = 0;
+            for (let i = 1; i < lines.length; i++) {
+              const line = lines[i].trim();
+              if (!line || line.startsWith('#')) continue;
+              try {
+                const tuple = JSON.parse(line);
+                if (Array.isArray(tuple) && tuple.length >= 3) {
+                  const t = parseFloat(tuple[0]);
+                  cumulativeTime = isV3 ? (cumulativeTime + t) : t;
+                  parsedEvents.push({
+                    time: cumulativeTime,
+                    type: tuple[1],
+                    data: tuple[2]
+                  });
+                }
+              } catch (err) {
+                // Ignore single malformed lines
+              }
+            }
           }
 
           if (parsedEvents.length === 0) {
@@ -1458,10 +1486,11 @@
           this.header = headerObj;
           this.events = parsedEvents;
           this.totalDuration = Math.max(0.1, parsedEvents[parsedEvents.length - 1].time);
+          this.hasLoadedCast = true;
 
-          // Update Dimensions
-          const cols = parseInt(this.header.width || 80, 10);
-          const rows = parseInt(this.header.height || 24, 10);
+          // Update Dimensions (v3 uses header.term.cols/rows; v1/v2 use width/height)
+          const cols = parseInt(this.header.term?.cols || this.header.width || 80, 10);
+          const rows = parseInt(this.header.term?.rows || this.header.height || 24, 10);
           this.term.resize(cols, rows);
 
           // Update UI
@@ -1580,7 +1609,7 @@
           item.innerHTML = `
             <div class="flex items-center gap-2 min-w-0">
               <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 shrink-0"></span>
-              <span class="font-mono-term text-slate-200 truncate group-hover:text-white">$ ${km.title}</span>
+              <span class="font-mono-term text-slate-200 truncate group-hover:text-white">$ ${this.escapeHtml(km.title)}</span>
             </div>
             <span class="font-mono-term text-[11px] text-slate-400 group-hover:text-cyan-400 shrink-0 ml-2">${this.formatTime(km.time)}</span>
           `;
@@ -1708,39 +1737,9 @@
         const titleStr = this.header.title || 'Terminal Snapshot';
         ctx.fillText(titleStr.slice(0, 45), 75, 25);
 
-        // Render buffer text & colors
-        ctx.font = '14px "Fira Code", monospace';
-        ctx.textBaseline = 'top';
-
-        const startRow = Math.max(0, buffer.viewportY);
-        for (let r = 0; r < rows; r++) {
-          const line = buffer.getLine(startRow + r);
-          if (!line) continue;
-
-          for (let c = 0; c < cols; c++) {
-            const cell = line.getCell(c);
-            if (!cell) continue;
-
-            const char = cell.getChars();
-            const charWidth = cell.getWidth() || 1;
-            const x = padX + (c * charW);
-            const y = padY + titleBarH + (r * charH);
-
-            // Custom Backgrounds
-            const bgMode = cell.getBgColorMode();
-            if (bgMode !== 0) {
-              ctx.fillStyle = cell.getBgColor() ? this.get256Color(cell.getBgColor()) : 'transparent';
-              ctx.fillRect(x, y, charW * charWidth, charH);
-            }
-
-            // Foreground Text
-            if (char && char.trim() !== '') {
-              const fgMode = cell.getFgColorMode();
-              ctx.fillStyle = (fgMode !== 0 && cell.getFgColor()) ? this.get256Color(cell.getFgColor()) : (theme.foreground || '#a9b1d6');
-              ctx.fillText(char, x, y + 1);
-            }
-          }
-        }
+        // Render buffer text & colors using shared helper
+        const fontFamily = this.term.options.fontFamily || '"Fira Code", monospace';
+        this.drawTerminalBufferToCanvas(ctx, padX, padY + titleBarH, charW, charH, theme, `14px ${fontFamily}`);
 
         // Download PNG
         canvas.toBlob((blob) => {
@@ -1755,19 +1754,62 @@
         });
       }
 
-      get256Color(num) {
-        if (num > 255) {
-          // 24-bit TrueColor unpacking
-          const r = (num >> 16) & 255;
-          const g = (num >> 8) & 255;
-          const b = num & 255;
-          return `rgb(${r},${g},${b})`;
+      drawTerminalBufferToCanvas(ctx, originX, originY, charW, charH, theme, fontStr) {
+        const buffer = this.term.buffer.active;
+        const cols = this.term.cols;
+        const rows = this.term.rows;
+        ctx.font = fontStr;
+        ctx.textBaseline = 'top';
+
+        const startRow = Math.max(0, buffer.viewportY);
+        for (let r = 0; r < rows; r++) {
+          const line = buffer.getLine(startRow + r);
+          if (!line) continue;
+
+          for (let c = 0; c < cols; c++) {
+            const cell = line.getCell(c);
+            if (!cell) continue;
+
+            const char = cell.getChars();
+            const charWidth = cell.getWidth() || 1;
+            const x = originX + (c * charW);
+            const y = originY + (r * charH);
+
+            // Custom Backgrounds (index 0 is valid ANSI black, do not treat as falsy)
+            const bgMode = cell.getBgColorMode();
+            if (bgMode !== 0) {
+              ctx.fillStyle = this.get256Color(cell.getBgColor(), cell.isBgRGB());
+              ctx.fillRect(x, y, charW * charWidth, charH);
+            }
+
+            // Foreground Text
+            if (char && char.trim() !== '') {
+              const fgMode = cell.getFgColorMode();
+              ctx.fillStyle = fgMode !== 0
+                ? this.get256Color(cell.getFgColor(), cell.isFgRGB())
+                : (theme.foreground || '#a9b1d6');
+              ctx.fillText(char, x, y + 1);
+            }
+          }
+        }
+      }
+
+      get256Color(num, isRgb = false) {
+        if (isRgb) {
+          return `rgb(${(num >> 16) & 255},${(num >> 8) & 255},${num & 255})`;
         }
         const ansiMap = [
           '#000000', '#cd0000', '#00cd00', '#cdcd00', '#0000ee', '#cd00cd', '#00cdcd', '#e5e5e5',
           '#7f7f7f', '#ff0000', '#00ff00', '#ffff00', '#5c5cff', '#ff00ff', '#00ffff', '#ffffff'
         ];
-        return ansiMap[num] || '#38bdf8';
+        if (num < 16) return ansiMap[num] || '#38bdf8';
+        if (num < 232) {
+          const idx = num - 16;
+          const toVal = v => (v ? 55 + v * 40 : 0);
+          return `rgb(${toVal(Math.floor(idx / 36))},${toVal(Math.floor((idx % 36) / 6))},${toVal(idx % 6)})`;
+        }
+        const g = 8 + (num - 232) * 10;
+        return `rgb(${g},${g},${g})`;
       }
 
       /**
@@ -1780,12 +1822,14 @@
         }
 
         const startT = (this.loopA !== null) ? this.loopA : 0;
-        const endT = (this.loopB !== null) ? this.loopB : Math.min(this.totalDuration, startT + 10);
-        const duration = Math.max(0.5, endT - startT);
+        const rawEndT = (this.loopB !== null) ? this.loopB : Math.min(this.totalDuration, startT + 10);
+        const rawDuration = Math.max(0.5, rawEndT - startT);
 
-        if (duration > 30) {
+        if (rawDuration > 30) {
           this.showToast('GIF export slice capped to maximum 30 seconds', 'triangle-exclamation');
         }
+        const duration = Math.min(30, rawDuration);
+        const endT = startT + duration;
 
         const wasPlaying = this.isPlaying;
         const origTime = this.currentTime;
@@ -1811,32 +1855,17 @@
           const offCtx = offCanvas.getContext('2d');
           if (!offCtx) throw new Error('Could not create 2D offscreen canvas context');
 
+          const theme = this.term.options.theme || this.themes['tokyo-night'];
+          const fontFamily = this.term.options.fontFamily || '"Fira Code", monospace';
+
           for (let f = 0; f < totalFrames; f++) {
             const frameTime = startT + (f * step);
             this.seek(frameTime);
-            await new Promise(r => setTimeout(r, 16)); // Yield to allow xterm buffer flush
+            await new Promise(r => this.term.write('', r)); // Wait for xterm write queue flush
 
-            // Draw current terminal buffer to offCanvas
-            offCtx.fillStyle = '#1a1b26';
+            offCtx.fillStyle = theme.background || '#1a1b26';
             offCtx.fillRect(0, 0, offCanvas.width, offCanvas.height);
-            offCtx.font = '13px "Fira Code", monospace';
-            offCtx.textBaseline = 'top';
-
-            const buffer = this.term.buffer.active;
-            const startRow = Math.max(0, buffer.viewportY);
-            for (let r = 0; r < rows; r++) {
-              const line = buffer.getLine(startRow + r);
-              if (!line) continue;
-              for (let c = 0; c < cols; c++) {
-                const cell = line.getCell(c);
-                if (!cell) continue;
-                const ch = cell.getChars();
-                if (ch && ch.trim() !== '') {
-                  offCtx.fillStyle = '#a9b1d6';
-                  offCtx.fillText(ch, 10 + (c * charW), 10 + (r * charH));
-                }
-              }
-            }
+            this.drawTerminalBufferToCanvas(offCtx, 10, 10, charW, charH, theme, `13px ${fontFamily}`);
 
             frameImages.push(offCanvas.toDataURL('image/png'));
             const pct = Math.round(((f + 1) / totalFrames) * 60);
@@ -1851,8 +1880,8 @@
             images: frameImages,
             gifWidth: offCanvas.width,
             gifHeight: offCanvas.height,
-            interval: 1 / fps,
-            numWorkers: 2
+            interval: step,
+            numWorkers: window.location.protocol === 'file:' ? 0 : 2
           }, (obj) => {
             this.gifProgressOverlay.classList.add('hidden');
             this.seek(origTime);
@@ -1887,17 +1916,41 @@
           return;
         }
 
+        // Track last resize before startT so trimmed cast starts with accurate geometry
+        let trimWidth = parseInt(this.header.term?.cols || this.header.width || 80, 10);
+        let trimHeight = parseInt(this.header.term?.rows || this.header.height || 24, 10);
         const trimmedEvents = [];
-        let minTime = null;
 
         for (const ev of this.events) {
-          if (ev.time >= startT && ev.time <= endT) {
-            if (minTime === null) minTime = ev.time;
+          if (ev.time < startT) {
+            if (ev.type === 'r') {
+              const [c, r] = ev.data.split('x').map(Number);
+              if (c && r) { trimWidth = c; trimHeight = r; }
+            }
+          } else if (ev.time <= endT) {
             trimmedEvents.push([
               Number((ev.time - startT).toFixed(3)),
               ev.type,
               ev.data
             ]);
+          }
+        }
+
+        // Preserve visible screen content at startT when trimming from mid-session
+        if (startT > 0) {
+          const origTime = this.currentTime;
+          this.seek(startT);
+          const buf = this.term.buffer.active;
+          const lines = [];
+          const startRow = Math.max(0, buf.viewportY);
+          for (let r = 0; r < this.term.rows; r++) {
+            const line = buf.getLine(startRow + r);
+            lines.push(line ? line.translateToString(true) : '');
+          }
+          while (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
+          this.seek(origTime);
+          if (lines.length > 0) {
+            trimmedEvents.unshift([0, 'o', lines.join('\r\n') + '\r\n']);
           }
         }
 
@@ -1908,11 +1961,13 @@
 
         const newHeader = {
           version: 2,
-          width: this.header.width || 80,
-          height: this.header.height || 24,
+          width: trimWidth,
+          height: trimHeight,
           title: `${this.header.title || 'Session'} (Trimmed)`,
           duration: Number((endT - startT).toFixed(3))
         };
+        if (this.header.env) newHeader.env = this.header.env;
+        if (this.header.idle_time_limit) newHeader.idle_time_limit = this.header.idle_time_limit;
 
         const outputLines = [JSON.stringify(newHeader)];
         trimmedEvents.forEach(tuple => outputLines.push(JSON.stringify(tuple)));
@@ -2033,18 +2088,18 @@
       }
 
       generateStandalonePlayerHtml() {
-        const title = (this.header.title || 'Terminal Replay').replace(/[<>&"]/g, '');
-        const castRaw = JSON.stringify(this.events);
-        const headerRaw = JSON.stringify(this.header);
+        const title = this.escapeHtml(this.header.title || 'Terminal Replay');
+        const castRaw = JSON.stringify(this.events).replace(/</g, '\\u003c');
+        const headerRaw = JSON.stringify(this.header).replace(/</g, '\\u003c');
 
         return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <title>${title}</title>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/xterm/5.3.0/xterm.min.css">
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/xterm/5.3.0/xterm.min.js"><\/script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/xterm/5.3.0/addon-fit/addon-fit.min.js"><\/script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.css">
+  <script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.js"><\/script>
+  <script src="https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.8.0/lib/xterm-addon-fit.js"><\/script>
   <style>
     body { background: #0f172a; color: #f8fafc; font-family: sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin: 0; }
     .box { background: #1e293b; border-radius: 12px; border: 1px solid #334155; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.5); overflow: hidden; max-width: 900px; width: 95%; }
@@ -2218,16 +2273,28 @@
         }
       }
 
+      escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, m => ({
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#39;'
+        }[m]));
+      }
+
       openMetaModal() {
         const h = this.header || {};
+        const cols = this.escapeHtml(h.term?.cols || h.width || 80);
+        const rows = this.escapeHtml(h.term?.rows || h.height || 24);
         this.metaContent.innerHTML = `
-          <div><span class="text-slate-500">format_version:</span> <span class="text-cyan-400">${h.version || 2}</span></div>
-          <div><span class="text-slate-500">dimensions:</span> <span class="text-white">${h.width || 80} cols × ${h.height || 24} rows</span></div>
-          <div><span class="text-slate-500">title:</span> <span class="text-white">${h.title || 'Untitled'}</span></div>
+          <div><span class="text-slate-500">format_version:</span> <span class="text-cyan-400">${this.escapeHtml(h.version || 2)}</span></div>
+          <div><span class="text-slate-500">dimensions:</span> <span class="text-white">${cols} cols × ${rows} rows</span></div>
+          <div><span class="text-slate-500">title:</span> <span class="text-white">${this.escapeHtml(h.title || 'Untitled')}</span></div>
           <div><span class="text-slate-500">duration:</span> <span class="text-white">${this.formatTime(this.totalDuration)} (${this.totalDuration.toFixed(2)}s)</span></div>
           <div><span class="text-slate-500">event_count:</span> <span class="text-white">${this.events.length}</span></div>
-          <div><span class="text-slate-500">shell:</span> <span class="text-slate-300">${h.env?.SHELL || 'Unknown'}</span></div>
-          <div><span class="text-slate-500">terminal_type:</span> <span class="text-slate-300">${h.env?.TERM || 'xterm-256color'}</span></div>
+          <div><span class="text-slate-500">shell:</span> <span class="text-slate-300">${this.escapeHtml(h.env?.SHELL || 'Unknown')}</span></div>
+          <div><span class="text-slate-500">terminal_type:</span> <span class="text-slate-300">${this.escapeHtml(h.term?.type || h.env?.TERM || 'xterm-256color')}</span></div>
         `;
         this.metaModal.classList.remove('hidden');
       }
