@@ -3008,9 +3008,13 @@
         });
         bindHeaderInput(this.hTerm, v => {
           this.header.env = this.header.env || {};
-          if (v.trim()) this.header.env.TERM = v.trim();
-          else delete this.header.env.TERM;
-          if (this.header.term && v.trim()) this.header.term.type = v.trim();
+          if (v.trim()) {
+            this.header.env.TERM = v.trim();
+            if (this.header.term) this.header.term.type = v.trim();
+          } else {
+            delete this.header.env.TERM;
+            if (this.header.term) delete this.header.term.type;
+          }
         });
 
         // Bulk tools: Condense Idle Gaps + presets
@@ -3722,7 +3726,6 @@
         const blob = new Blob([castStr], { type: 'application/json' });
         const base = (this.header.title || 'edited-session').replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-|-$/g, '');
         this.player.triggerBlobDownload(blob, `${base || 'edited-session'}.cast`);
-        this.markDirty(false);
         this.player.showToast('Downloaded edited .cast file', 'download');
       }
     }
