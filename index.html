@@ -1137,14 +1137,14 @@
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 flex-1 min-h-0 overflow-auto">
           <div class="flex flex-col bg-slate-950 border border-slate-800 rounded-lg overflow-hidden">
             <div class="px-3 py-1.5 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between text-[11px] font-mono-term">
-              <span class="text-slate-300 font-semibold">ORIGINAL INPUT</span>
+              <span id="cmpOrigPaneTitle" class="text-slate-300 font-semibold">ORIGINAL INPUT</span>
               <span id="cmpOrigTimeLabel" class="text-slate-400">00:00</span>
             </div>
             <div id="compareOrigTerm" class="p-2 flex-1 overflow-auto min-h-[260px]"></div>
           </div>
           <div class="flex flex-col bg-slate-950 border border-slate-800 rounded-lg overflow-hidden">
             <div class="px-3 py-1.5 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between text-[11px] font-mono-term">
-              <span class="text-cyan-300 font-semibold">EDITED OUTPUT</span>
+              <span id="cmpEditPaneTitle" class="text-cyan-300 font-semibold">EDITED OUTPUT</span>
               <span id="cmpEditTimeLabel" class="text-slate-400">00:00</span>
             </div>
             <div id="compareEditTerm" class="p-2 flex-1 overflow-auto min-h-[260px]"></div>
@@ -1428,6 +1428,8 @@
       let currentBlock = null;
       let blockId = 1;
 
+      const kaliTopRx = /┌──\([^\n]*\)-\[[^\]]*\]\s*$/;
+
       for (let i = 0; i < events.length; i++) {
         const ev = events[i];
         if (ev.type !== 'o') {
@@ -1442,7 +1444,7 @@
         if (pendingPromptStartIdx === null) {
           const linesNow = buf.replace(/\r/g, '').split('\n');
           const curLine = linesNow[linesNow.length - 1] || '';
-          if (promptRx.test(curLine)) {
+          if (promptRx.test(curLine) || kaliTopRx.test(curLine)) {
             pendingPromptStartIdx = i;
           }
         }
@@ -1451,8 +1453,16 @@
           const normalized = buf.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
           const parts = normalized.split('\n');
           const remainder = parts.pop() || '';
+          let sawKaliTopInChunk = false;
           for (const line of parts) {
             if (!line.trim()) continue;
+            if (kaliTopRx.test(line)) {
+              // Keep pendingPromptStartIdx pointing to the top half of Kali multi-line prompt
+              if (pendingPromptStartIdx === null) pendingPromptStartIdx = i;
+              sawKaliTopInChunk = true;
+              continue;
+            }
+            sawKaliTopInChunk = false;
             const m = promptRx.exec(line);
             if (m) {
               const afterPrompt = line.slice(m.index + m[0].length).trim();
@@ -1482,10 +1492,15 @@
               if (errorRx && errorRx.test(line)) {
                 currentBlock.hasError = true;
               }
+              pendingPromptStartIdx = null;
+            } else {
+              pendingPromptStartIdx = null;
             }
           }
           buf = remainder;
-          pendingPromptStartIdx = null;
+          if (!sawKaliTopInChunk && !kaliTopRx.test(remainder) && !promptRx.test(remainder)) {
+            pendingPromptStartIdx = null;
+          }
         } else if (currentBlock && pendingPromptStartIdx === null) {
           currentBlock.endIdx = i;
           currentBlock.endTime = ev.time;
@@ -1639,8 +1654,11 @@
           }
           atEtcRx.lastIndex = 0;
           while ((m = atEtcRx.exec(clean)) !== null) {
-            const tStr = m[1].length === 5 ? `${m[1]}:00` : m[1];
-            const ms = Date.parse(`${ymd}T${tStr}`);
+            const parts = m[1].split(':');
+            const hh = parts[0].padStart(2, '0');
+            const mm = parts[1];
+            const ss = parts[2] ? parts[2].padStart(2, '0') : '00';
+            const ms = Date.parse(`${ymd}T${hh}:${mm}:${ss}`);
             if (Number.isFinite(ms)) wallPoints.push({ wall: ms / 1000, evTime: ev.time, label: m[0] });
           }
         }
@@ -1755,7 +1773,41 @@
         }
 
         if (typed === 0 && pasted === 0 && synthetic === 0) {
-          findings.push({ level: 'pass', message: 'No separate input (i) events recorded; output-only cast', time: null });
+          // Fallback for output-only casts: inspect 'o' chunks immediately following shell prompts
+          let afterPrompt = false;
+          let sawPasteMarker = false;
+          const promptTailRx = /(?:┌──\([^\n]*\)-\[[^\]]*\]\s*(?:\r?\n)?└─[$#]|[$#❯➜%])\s*$/;
+          for (const ev of events) {
+            if (ev.type !== 'o') continue;
+            const raw = String(ev.data || '');
+            if (raw.includes('\x1b[200~')) sawPasteMarker = true;
+            const clean = stripAnsi(raw);
+            if (afterPrompt) {
+              const cmdPart = clean.split(/\r|\n/)[0].trim();
+              if (cmdPart.length >= 12 && /\s/.test(cmdPart)) {
+                if (sawPasteMarker) {
+                  pasted++;
+                } else {
+                  synthetic++;
+                  status = synthetic >= 2 ? 'fail' : 'warn';
+                  findings.push({
+                    level: synthetic >= 2 ? 'fail' : 'warn',
+                    message: `Output-only synthetic/paste candidate (${cmdPart.length} chars in single chunk without \\x1b[200~): "${cmdPart.slice(0, 40)}"`,
+                    time: ev.time
+                  });
+                }
+              } else if (cmdPart.length > 0) {
+                typed++;
+              }
+              sawPasteMarker = false;
+            }
+            afterPrompt = promptTailRx.test(clean);
+          }
+          if (typed === 0 && pasted === 0 && synthetic === 0) {
+            findings.push({ level: 'pass', message: 'No separate input (i) events or multi-word prompt echoes detected', time: null });
+          } else if (synthetic === 0) {
+            findings.push({ level: 'pass', message: `Output-only input echo looks realistic (${typed} typed, ${pasted} bracketed paste)`, time: null });
+          }
         } else if (synthetic === 0) {
           findings.push({ level: 'pass', message: `Realistic input stream: ${typed} typed chunk(s), ${pasted} bracketed paste(s)`, time: null });
         }
@@ -1868,7 +1920,7 @@
     function computeForensicDiff(castA, castB) {
       const extractMeta = (cast) => {
         const text = (cast.events || []).filter(e => e.type === 'o').map(e => stripAnsi(e.data)).join('');
-        const userHosts = [...new Set((text.match(/\b[a-zA-Z0-9._-]+@[a-zA-Z0-9._-]+\b/g) || []).filter(s => !s.includes('.com') && !s.includes('.org')))].slice(0, 6);
+        const userHosts = [...new Set((text.match(/\b[a-zA-Z0-9._-]+(?:@|㉿)[a-zA-Z0-9._-]+\b/g) || []).filter(s => !s.includes('.com') && !s.includes('.org')))].slice(0, 6);
         const srcIps = [];
         let m;
         const connRx = /(?:Connected to|inet)\s+(\d{1,3}(?:\.\d{1,3}){3})/g;
@@ -2740,9 +2792,14 @@
         this.exportModal?.classList.add('hidden');
         this.metaModal?.classList.add('hidden');
         this.shortcutsModal?.classList.add('hidden');
+        document.getElementById('auditModal')?.classList.add('hidden');
+        document.getElementById('batchTriageModal')?.classList.add('hidden');
+        document.getElementById('stitchModal')?.classList.add('hidden');
         document.getElementById('editorCompareModal')?.classList.add('hidden');
+        this.editor?.closeSplicePreview();
         if (this.gifProgressOverlay && !this.gifProgressOverlay.classList.contains('hidden')) {
           this._gifCancelled = true;
+          this._webmCancelled = true;
           this.gifProgressOverlay.classList.add('hidden');
         }
         this.toggleSearchBar(false);
@@ -3736,6 +3793,9 @@
           height: trimHeight,
           title: `${this.header.title || 'Session'} (Trimmed)`
         };
+        if (Number.isFinite(Number(this.header.timestamp)) && Number(this.header.timestamp) > 0) {
+          newHeader.timestamp = Math.round(Number(this.header.timestamp) + startT);
+        }
         if (this.header.env) newHeader.env = this.header.env;
         if (this.header.idle_time_limit) newHeader.idle_time_limit = this.header.idle_time_limit;
 
@@ -3753,7 +3813,7 @@
         const container = document.getElementById('auditChecksContainer');
         if (!modal || !container) return;
 
-        const useEditor = this.currentMode === 'editor' && this.editor?.events?.length;
+        const useEditor = this.activeMode === 'editor' && this.editor?.events?.length;
         const header = useEditor ? this.editor.header : this.header;
         const events = useEditor ? this.editor.events : this.events;
         const label = document.getElementById('auditSourceLabel');
@@ -5080,7 +5140,11 @@
               if (!Number.isFinite(parsed)) return full;
               const nd = new Date(parsed + deltaMs);
               embeddedHits++;
-              return nd.toISOString().replace(/\.\d{3}Z$/, frac ? `${frac}Z` : (hasSec ? 'Z' : 'Z'));
+              const iso = nd.toISOString();
+              if (!hasSec) {
+                return iso.slice(0, 16) + (frac || '') + 'Z';
+              }
+              return iso.replace(/\.\d{3}Z$/, `${frac || ''}Z`);
             }
             const parsed = Date.parse(`${datePart}T${timePart}`);
             if (!Number.isFinite(parsed)) return full;
@@ -5726,6 +5790,7 @@
           this.spliceTerm = new TermClass({
             cols,
             rows,
+            convertEol: true,
             fontFamily: 'Fira Code, JetBrains Mono, monospace',
             fontSize: 12,
             theme: { background: '#000000', foreground: '#e2e8f0' }
@@ -5745,7 +5810,13 @@
         const windowEvents = [];
         for (const ev of res.events) {
           if (ev.time < winStart) {
-            if (ev.type === 'o') preBatch += ev.data;
+            if (ev.type === 'o') {
+              preBatch += ev.data;
+            } else if (ev.type === 'r') {
+              if (preBatch) { this.spliceTerm.write(preBatch); preBatch = ''; }
+              const [c, r] = String(ev.data).split('x').map(Number);
+              if (c && r) this.spliceTerm.resize(c, r);
+            }
           } else if (ev.time <= winEnd) {
             windowEvents.push(ev);
           }
@@ -5760,7 +5831,12 @@
               crossed = true;
               if (statusEl) statusEl.textContent = 'Post-cut (Splice crossed)';
             }
-            if (ev.type === 'o') this.spliceTerm?.write(ev.data);
+            if (ev.type === 'o') {
+              this.spliceTerm?.write(ev.data);
+            } else if (ev.type === 'r') {
+              const [c, r] = String(ev.data).split('x').map(Number);
+              if (c && r) this.spliceTerm?.resize(c, r);
+            }
           }, delayMs);
           this.spliceTimers.push(tid);
         });
@@ -5833,7 +5909,7 @@
             }
             const mStart = m.index;
             const mEnd = m.index + m[0].length;
-            runMatches.push({ start: mStart, end: mEnd, full: m[0] });
+            runMatches.push({ start: mStart, end: mEnd, full: m[0], groups: [...m] });
             matches++;
             for (const sp of run.spans) {
               if (sp.end > mStart && sp.start < mEnd) touchedEvents.add(sp.idx);
@@ -5888,7 +5964,14 @@
             // Apply replacements in reverse match order across spans
             for (let mIdx = run.matches.length - 1; mIdx >= 0; mIdx--) {
               const m = run.matches[mIdx];
-              const repVal = isRegex ? m.full.replace(new RegExp(findStr, matchCase ? '' : 'i'), replaceStr) : replaceStr;
+              const repVal = isRegex
+                ? replaceStr.replace(/\$([1-9]\d*|&|\$)/g, (_, tok) => {
+                    if (tok === '$') return '$';
+                    if (tok === '&') return m.full;
+                    const idx = parseInt(tok, 10);
+                    return (m.groups && m.groups[idx] !== undefined) ? m.groups[idx] : '';
+                  })
+                : replaceStr;
               let placed = false;
               for (const sp of run.spans) {
                 if (sp.end <= m.start || sp.start >= m.end) continue;
@@ -6054,8 +6137,12 @@
 
         const { castA, castB } = this._getComparePair();
         const titleEl = document.getElementById('compareModalTitle');
+        const origTitleEl = document.getElementById('cmpOrigPaneTitle');
+        const editTitleEl = document.getElementById('cmpEditPaneTitle');
         const resetBtn = document.getElementById('cmpResetModeBtn');
         if (titleEl) titleEl.textContent = this.secondCast ? `Forensic Compare: Current vs. ${this.secondCast.name}` : 'Compare Original vs. Edited';
+        if (origTitleEl) origTitleEl.textContent = castA.label;
+        if (editTitleEl) editTitleEl.textContent = castB.label;
         resetBtn?.classList.toggle('hidden', !this.secondCast);
 
         const origDur = castA.events.length ? castA.events[castA.events.length - 1].time : 0;
