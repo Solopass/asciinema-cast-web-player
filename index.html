@@ -156,6 +156,17 @@
         <span id="markerBadgeCount" class="text-[10px] px-1 rounded-full bg-slate-700 text-slate-300">0</span>
       </button>
 
+      <!-- Integrity Audit -->
+      <button id="auditBtn" title="Cast Integrity Audit" class="px-2.5 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 flex items-center gap-1.5 text-xs font-medium transition">
+        <i class="fa-solid fa-shield-halved text-xs"></i>
+        <span class="hidden md:inline">Audit</span>
+      </button>
+
+      <!-- Compare Two Casts -->
+      <button id="playerCompareBtn" title="Compare / Forensic Diff" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 flex items-center justify-center transition">
+        <i class="fa-solid fa-code-compare text-xs"></i>
+      </button>
+
       <!-- Metadata Inspector -->
       <button id="metaBtn" title="Session Metadata" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 flex items-center justify-center transition">
         <i class="fa-solid fa-circle-info text-xs"></i>
@@ -948,16 +959,50 @@
     </div>
   </div>
 
+  <!-- INTEGRITY AUDIT MODAL -->
+  <div id="auditModal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-slate-800 rounded-xl shadow-2xl max-w-4xl w-full max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2.5">
+          <i class="fa-solid fa-shield-halved text-amber-400 text-sm"></i>
+          <h3 class="font-bold text-sm text-white">Cast Integrity Audit</h3>
+          <span id="auditSourceLabel" class="text-[11px] font-mono-term text-slate-400"></span>
+        </div>
+        <button id="closeAuditModalBtn" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div id="auditSummaryBar" class="px-5 py-2.5 bg-slate-950/70 border-b border-slate-800 flex items-center justify-between flex-wrap gap-2 text-xs shrink-0">
+        <div class="flex items-center gap-2 font-mono-term">
+          <span id="auditPassBadge" class="px-2 py-0.5 rounded-full bg-emerald-950/80 text-emerald-300 border border-emerald-700/60">0 Pass</span>
+          <span id="auditWarnBadge" class="px-2 py-0.5 rounded-full bg-amber-950/80 text-amber-300 border border-amber-700/60">0 Warn</span>
+          <span id="auditFailBadge" class="px-2 py-0.5 rounded-full bg-rose-950/80 text-rose-300 border border-rose-700/60">0 Fail</span>
+        </div>
+        <span class="text-[11px] text-slate-400">Click any timestamp badge to seek the player.</span>
+      </div>
+      <div id="auditChecksContainer" class="flex-1 overflow-auto p-4 space-y-2.5 min-h-0"></div>
+      <div class="px-5 py-3 border-t border-slate-800 flex justify-end shrink-0">
+        <button id="dismissAuditModalBtn" class="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-medium">Close</button>
+      </div>
+    </div>
+  </div>
+
   <!-- COMPARE ORIGINAL VS EDITED MODAL -->
   <div id="editorCompareModal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
     <div class="bg-slate-900 border border-slate-800 rounded-xl shadow-2xl max-w-6xl w-full max-h-[90vh] flex flex-col overflow-hidden">
       <div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between shrink-0">
-        <div class="flex items-center gap-2.5">
+        <div class="flex items-center gap-2.5 flex-wrap">
           <i class="fa-solid fa-code-compare text-cyan-400 text-sm"></i>
-          <h3 class="font-bold text-sm text-white">Compare Original vs. Edited</h3>
+          <h3 id="compareModalTitle" class="font-bold text-sm text-white">Compare Original vs. Edited</h3>
           <span id="compareMatchBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 font-mono-term">Checking...</span>
         </div>
-        <button id="closeCompareModalBtn" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+        <div class="flex items-center gap-2">
+          <input type="file" id="cmpSecondFileInput" accept=".cast,.json,.txt" class="hidden">
+          <button id="cmpLoadSecondBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 text-xs font-medium flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-file-import text-[11px]"></i>
+            <span>Load Second .cast</span>
+          </button>
+          <button id="cmpResetModeBtn" type="button" class="hidden px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-xs font-medium transition">Orig vs Edit</button>
+          <button id="closeCompareModalBtn" class="text-slate-400 hover:text-white ml-1"><i class="fa-solid fa-xmark"></i></button>
+        </div>
       </div>
 
       <!-- Summary Diff Strip -->
@@ -970,6 +1015,7 @@
         <div class="flex items-center bg-slate-800 border border-slate-700 rounded-lg p-0.5">
           <button id="cmpTabVisualBtn" class="px-2.5 py-1 rounded text-xs font-semibold bg-cyan-600 text-white transition">Side-by-Side Terminal</button>
           <button id="cmpTabDiffBtn" class="px-2.5 py-1 rounded text-xs font-medium text-slate-300 hover:text-white transition">Final Screen Diff</button>
+          <button id="cmpTabForensicBtn" class="px-2.5 py-1 rounded text-xs font-medium text-slate-300 hover:text-white transition">Forensic Diff</button>
         </div>
       </div>
 
@@ -1004,6 +1050,36 @@
       <!-- Tab 2: Final Screen Line Diff -->
       <div id="cmpDiffPane" class="flex-1 overflow-auto p-4 hidden min-h-0">
         <pre id="cmpDiffOutput" class="bg-slate-950 border border-slate-800 rounded-lg p-3 text-xs font-mono-term leading-relaxed overflow-x-auto"></pre>
+      </div>
+
+      <!-- Tab 3: Forensic Diff -->
+      <div id="cmpForensicPane" class="flex-1 overflow-auto p-4 hidden min-h-0 space-y-4 text-xs">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div class="bg-slate-950 border border-slate-800 rounded-lg p-3">
+            <div class="text-[10px] uppercase tracking-wider text-slate-400">Timing Similarity (Pearson + DTW)</div>
+            <div id="forensicTimingSim" class="text-xl font-bold font-mono-term text-cyan-300 mt-1">--%</div>
+            <div id="forensicTimingDetail" class="text-[11px] font-mono-term text-slate-400 mt-0.5">r = --, DTW = --</div>
+          </div>
+          <div class="bg-slate-950 border border-slate-800 rounded-lg p-3">
+            <div class="text-[10px] uppercase tracking-wider text-slate-400">Command-Order Similarity</div>
+            <div id="forensicCmdSim" class="text-xl font-bold font-mono-term text-amber-300 mt-1">--%</div>
+            <div id="forensicCmdDetail" class="text-[11px] font-mono-term text-slate-400 mt-0.5">0 vs 0 commands</div>
+          </div>
+          <div class="bg-slate-950 border border-slate-800 rounded-lg p-3">
+            <div class="text-[10px] uppercase tracking-wider text-slate-400">Ephemeral Artifact Matches</div>
+            <div id="forensicArtifactCount" class="text-xl font-bold font-mono-term text-rose-300 mt-1">0</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">Salts, PIDs, ports, latencies (excludes target IPs/MACs)</div>
+          </div>
+        </div>
+        <div class="bg-slate-950 border border-slate-800 rounded-lg p-3 space-y-2">
+          <div class="flex items-center justify-between text-[11px] font-mono-term text-slate-300">
+            <span>Timing Curve Overlay (Normalized Δt)</span>
+            <span><span class="text-cyan-400">■ Cast A</span> &nbsp; <span class="text-amber-400">■ Cast B</span></span>
+          </div>
+          <canvas id="cmpForensicCanvas" class="w-full h-24 rounded bg-slate-900/70" height="96"></canvas>
+        </div>
+        <div id="forensicHeaderTable" class="bg-slate-950 border border-slate-800 rounded-lg p-3"></div>
+        <div id="forensicArtifactsList" class="bg-slate-950 border border-slate-800 rounded-lg p-3"></div>
       </div>
 
       <div class="px-5 py-3 border-t border-slate-800 flex justify-end gap-2 shrink-0">
@@ -1046,6 +1122,496 @@
 
     function roundTimestamp(t) {
       return Number(Math.max(0, Number(t) || 0).toFixed(6));
+    }
+
+    function parseCastText(rawText) {
+      const lines = String(rawText || '').trim().split('\n');
+      if (lines.length === 0 || !lines[0].trim()) throw new Error('File is empty');
+
+      let headerObj = {};
+      const parsedEvents = [];
+      try {
+        headerObj = JSON.parse(lines[0]);
+      } catch {
+        try {
+          headerObj = JSON.parse(rawText);
+        } catch {
+          throw new Error('Invalid JSON header in .cast recording');
+        }
+      }
+
+      if (Array.isArray(headerObj.stdout)) {
+        let cumulativeTime = 0;
+        headerObj.stdout.forEach(item => {
+          const dt = parseFloat(item[0]);
+          if (!Number.isFinite(dt)) return;
+          cumulativeTime += dt;
+          parsedEvents.push({ time: cumulativeTime, type: 'o', data: item[1] });
+        });
+      } else {
+        const isV3 = headerObj.version === 3;
+        let cumulativeTime = 0;
+        for (let i = 1; i < lines.length; i++) {
+          const line = lines[i].trim();
+          if (!line || line.startsWith('#')) continue;
+          try {
+            const tuple = JSON.parse(line);
+            if (Array.isArray(tuple) && tuple.length >= 3) {
+              const t = parseFloat(tuple[0]);
+              if (!Number.isFinite(t)) continue;
+              cumulativeTime = isV3 ? (cumulativeTime + t) : t;
+              parsedEvents.push({ time: cumulativeTime, type: tuple[1], data: tuple[2] });
+            }
+          } catch {
+            // Ignore malformed line
+          }
+        }
+      }
+
+      if (parsedEvents.length === 0) throw new Error('No valid terminal events found');
+      return { header: headerObj, events: parsedEvents };
+    }
+
+    function runCastIntegrityAudit(header = {}, events = []) {
+      const checks = [];
+      const nativeV2Keys = new Set(['version', 'width', 'height', 'timestamp', 'idle_time_limit', 'command', 'title', 'env', 'theme', 'term', 'tags', 'stdout']);
+
+      // 1. Header & Precision Check
+      {
+        const findings = [];
+        let status = 'pass';
+        const extraKeys = Object.keys(header).filter(k => !nativeV2Keys.has(k));
+        if (extraKeys.length > 0) {
+          status = 'warn';
+          findings.push({ level: 'warn', message: `Non-native v2 header key(s): ${extraKeys.join(', ')}`, time: 0 });
+        }
+        if (!Number.isFinite(Number(header.timestamp)) || Number(header.timestamp) <= 0) {
+          status = 'warn';
+          findings.push({ level: 'warn', message: 'Missing or invalid header.timestamp (Unix epoch)', time: 0 });
+        }
+        let nonZero = 0;
+        let rounded3 = 0;
+        for (const ev of events) {
+          if (ev.time <= 0) continue;
+          nonZero++;
+          const s = String(ev.time);
+          const dec = s.includes('.') ? s.split('.')[1].length : 0;
+          if (dec <= 3) rounded3++;
+        }
+        const pctRounded = nonZero > 0 ? Math.round((rounded3 / nonZero) * 100) : 0;
+        if (nonZero >= 10 && pctRounded >= 80) {
+          status = 'warn';
+          findings.push({ level: 'warn', message: `${pctRounded}% of timestamps have <= 3 decimal places (likely .toFixed(3) rounded vs native 6-decimal microseconds)`, time: events[0]?.time || 0 });
+        } else {
+          findings.push({ level: 'pass', message: `Timestamp precision looks native (${100 - pctRounded}% > 3 decimals)`, time: null });
+        }
+        checks.push({
+          id: 'header-precision',
+          title: '1. Header & Precision Check',
+          status,
+          summary: findings.map(f => f.message).join(' • '),
+          findings
+        });
+      }
+
+      // 2. Clock Consistency
+      {
+        const findings = [];
+        let status = 'pass';
+        const hasBaseTs = Number.isFinite(Number(header.timestamp)) && Number(header.timestamp) > 0;
+        const baseTs = hasBaseTs ? Number(header.timestamp) : 0;
+        const baseDate = hasBaseTs ? new Date(baseTs * 1000) : new Date();
+        const ymd = `${baseDate.getFullYear()}-${String(baseDate.getMonth() + 1).padStart(2, '0')}-${String(baseDate.getDate()).padStart(2, '0')}`;
+
+        const wallPoints = [];
+        const nmapStartRx = /Starting\s+Nmap[^\n]*?\bat\s+(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}(?::\d{2})?)/gi;
+        const sslSysRx = /(?:ssl-date|System time):\s*(\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2})(?:\s*([+-]\d+)s)?/gi;
+        const atEtcRx = /\b(?:at|ETC:)\s+(\d{1,2}:\d{2}(?::\d{2})?)\b/g;
+
+        for (const ev of events) {
+          if (ev.type !== 'o') continue;
+          const clean = stripAnsi(ev.data);
+          let m;
+          nmapStartRx.lastIndex = 0;
+          while ((m = nmapStartRx.exec(clean)) !== null) {
+            const ms = Date.parse(m[1].replace(' ', 'T'));
+            if (Number.isFinite(ms)) wallPoints.push({ wall: ms / 1000, evTime: ev.time, label: m[0].slice(0, 60) });
+          }
+          sslSysRx.lastIndex = 0;
+          while ((m = sslSysRx.exec(clean)) !== null) {
+            let ms = Date.parse(m[1].replace(' ', 'T'));
+            if (Number.isFinite(ms)) {
+              const skew = m[2] ? parseInt(m[2], 10) : 0;
+              wallPoints.push({ wall: (ms / 1000) - skew, evTime: ev.time, label: m[0].slice(0, 60) });
+            }
+          }
+          atEtcRx.lastIndex = 0;
+          while ((m = atEtcRx.exec(clean)) !== null) {
+            const tStr = m[1].length === 5 ? `${m[1]}:00` : m[1];
+            const ms = Date.parse(`${ymd}T${tStr}`);
+            if (Number.isFinite(ms)) wallPoints.push({ wall: ms / 1000, evTime: ev.time, label: m[0] });
+          }
+        }
+
+        if (wallPoints.length === 0) {
+          findings.push({ level: 'pass', message: 'No embedded wall-clock timestamps found to contradict header clock', time: null });
+        } else {
+          let prevWall = -Infinity;
+          let prevEv = 0;
+          for (const wp of wallPoints) {
+            if (wp.wall < prevWall - 60) {
+              status = 'fail';
+              findings.push({ level: 'fail', message: `Backward wall-clock jump at "${wp.label}"`, time: wp.evTime });
+            } else if (hasBaseTs) {
+              const expected = baseTs + wp.evTime;
+              const diff = Math.abs(wp.wall - expected);
+              if (diff > 120) {
+                if (wp.wall >= prevWall && (wp.wall - prevWall) > (wp.evTime - prevEv) + 30 && prevWall > 0) {
+                  if (status === 'pass') status = 'info';
+                  findings.push({ level: 'info', message: `Monotonic idle-compression drift (${Math.round(diff)}s ahead of playback) at "${wp.label}"`, time: wp.evTime });
+                } else {
+                  status = 'fail';
+                  findings.push({ level: 'fail', message: `Clock offset mismatch (${Math.round(diff)}s vs header.timestamp + t) at "${wp.label}"`, time: wp.evTime });
+                }
+              }
+            }
+            prevWall = wp.wall;
+            prevEv = wp.evTime;
+          }
+          if (findings.length === 0) {
+            findings.push({ level: 'pass', message: `${wallPoints.length} embedded wall-clock marker(s) align with header.timestamp`, time: null });
+          }
+        }
+        checks.push({
+          id: 'clock-consistency',
+          title: '2. Clock Consistency',
+          status,
+          summary: findings[0]?.message || 'Checked',
+          findings
+        });
+      }
+
+      // 3. Duration Consistency (Nmap)
+      {
+        const findings = [];
+        let status = 'pass';
+        let activeStart = null;
+        let pairs = 0;
+        const doneRx = /Nmap done:[^\n]*?scanned in\s+([0-9]+(?:\.[0-9]+)?)\s+seconds/i;
+
+        for (const ev of events) {
+          if (ev.type !== 'o') continue;
+          const clean = stripAnsi(ev.data);
+          if (/Starting Nmap/i.test(clean)) {
+            activeStart = ev.time;
+          }
+          const dm = doneRx.exec(clean);
+          if (dm && activeStart !== null) {
+            pairs++;
+            const printed = parseFloat(dm[1]);
+            const delta = ev.time - activeStart;
+            const diff = Math.abs(delta - printed);
+            if (diff > 1.5) {
+              status = 'fail';
+              findings.push({
+                level: 'fail',
+                message: `Nmap scan duration mismatch: event Δ=${delta.toFixed(2)}s vs printed ${printed.toFixed(2)}s (|Δ|=${diff.toFixed(2)}s > 1.5s)`,
+                time: ev.time
+              });
+            }
+            activeStart = null;
+          }
+        }
+        if (pairs === 0) {
+          findings.push({ level: 'pass', message: 'No Nmap start/done pairs found', time: null });
+        } else if (findings.length === 0) {
+          findings.push({ level: 'pass', message: `${pairs} Nmap scan pair(s) within 1.5s tolerance`, time: null });
+        }
+        checks.push({
+          id: 'duration-consistency',
+          title: '3. Duration Consistency',
+          status,
+          summary: findings[0]?.message || 'Checked',
+          findings
+        });
+      }
+
+      // 4. Keystroke Realism
+      {
+        const findings = [];
+        let status = 'pass';
+        let typed = 0;
+        let pasted = 0;
+        let synthetic = 0;
+
+        for (const ev of events) {
+          if (ev.type !== 'i') continue;
+          const d = String(ev.data || '');
+          if (d.includes('\x1b[200~')) {
+            pasted++;
+          } else if (d.length >= 12 && /\s/.test(d.trim())) {
+            synthetic++;
+            status = synthetic >= 2 ? 'fail' : 'warn';
+            findings.push({
+              level: synthetic >= 2 ? 'fail' : 'warn',
+              message: `Synthetic injection candidate (${d.length} chars, multi-word without \\x1b[200~ paste marker): "${stripAnsi(d).slice(0, 40)}"`,
+              time: ev.time
+            });
+          } else {
+            typed++;
+          }
+        }
+
+        if (typed === 0 && pasted === 0 && synthetic === 0) {
+          findings.push({ level: 'pass', message: 'No separate input (i) events recorded; output-only cast', time: null });
+        } else if (synthetic === 0) {
+          findings.push({ level: 'pass', message: `Realistic input stream: ${typed} typed chunk(s), ${pasted} bracketed paste(s)`, time: null });
+        }
+        checks.push({
+          id: 'keystroke-realism',
+          title: '4. Keystroke Realism',
+          status,
+          summary: `${typed} typed, ${pasted} paste, ${synthetic} synthetic`,
+          findings
+        });
+      }
+
+      // 5. Escape-Sequence Continuity
+      {
+        const findings = [];
+        let status = 'pass';
+        const pairs = [
+          { name: 'Bracketed paste (?2004)', open: /\x1b\[\?2004h/g, close: /\x1b\[\?2004l/g },
+          { name: 'App cursor (?1)', open: /\x1b\[\?1h/g, close: /\x1b\[\?1l/g },
+          { name: 'Alt screen (?1049)', open: /\x1b\[\?1049h/g, close: /\x1b\[\?1049l/g }
+        ];
+        const counts = pairs.map(p => ({ name: p.name, open: 0, close: 0, lastTime: 0 }));
+
+        for (const ev of events) {
+          if (ev.type !== 'o') continue;
+          pairs.forEach((p, idx) => {
+            const o = ev.data.match(p.open);
+            const c = ev.data.match(p.close);
+            if (o) { counts[idx].open += o.length; counts[idx].lastTime = ev.time; }
+            if (c) { counts[idx].close += c.length; counts[idx].lastTime = ev.time; }
+          });
+        }
+        counts.forEach(c => {
+          if (c.open !== c.close) {
+            status = 'warn';
+            findings.push({ level: 'warn', message: `Unmatched ${c.name} toggle: ${c.open} open vs ${c.close} close`, time: c.lastTime });
+          }
+        });
+        if (findings.length === 0) {
+          findings.push({ level: 'pass', message: 'Terminal mode toggles (?2004, ?1, ?1049) are balanced', time: null });
+        }
+        checks.push({
+          id: 'escape-continuity',
+          title: '5. Escape-Sequence Continuity',
+          status,
+          summary: findings[0]?.message || 'Checked',
+          findings
+        });
+      }
+
+      // 6. Timing Statistics
+      {
+        const findings = [];
+        let status = 'pass';
+        const intervals = [];
+        for (let i = 1; i < events.length; i++) {
+          const dt = events[i].time - events[i - 1].time;
+          if (dt >= 0.02 && dt <= 1.0) intervals.push(dt);
+        }
+        if (intervals.length < 10) {
+          findings.push({ level: 'pass', message: `Too few intervals in 20ms–1000ms (${intervals.length}) for statistical anomaly check`, time: null });
+        } else {
+          const mean = intervals.reduce((a, b) => a + b, 0) / intervals.length;
+          const variance = intervals.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / intervals.length;
+          const std = Math.sqrt(variance);
+          const cv = mean > 0 ? std / mean : 0;
+
+          const bins = new Array(50).fill(0);
+          for (const dt of intervals) {
+            const b = Math.min(49, Math.max(0, Math.floor((dt - 0.02) / 0.02)));
+            bins[b]++;
+          }
+          let entropy = 0;
+          let maxBinPct = 0;
+          for (const count of bins) {
+            if (count === 0) continue;
+            const p = count / intervals.length;
+            if (p > maxBinPct) maxBinPct = p;
+            entropy -= p * Math.log2(p);
+          }
+
+          if (cv < 0.15) {
+            status = 'fail';
+            findings.push({ level: 'fail', message: `Abnormally uniform intervals: CV=${cv.toFixed(3)} (< 0.15), mean=${(mean * 1000).toFixed(1)}ms, H=${entropy.toFixed(2)} bits`, time: null });
+          } else if (maxBinPct > 0.45 || entropy < 1.5) {
+            status = 'warn';
+            findings.push({ level: 'warn', message: `Quantized timing spike detected: peak bin=${Math.round(maxBinPct * 100)}%, H=${entropy.toFixed(2)} bits, CV=${cv.toFixed(2)}`, time: null });
+          } else {
+            findings.push({ level: 'pass', message: `Natural timing distribution: mean=${(mean * 1000).toFixed(1)}ms, std=${(std * 1000).toFixed(1)}ms, CV=${cv.toFixed(2)}, H=${entropy.toFixed(2)} bits`, time: null });
+          }
+        }
+        checks.push({
+          id: 'timing-stats',
+          title: '6. Timing Statistics (20ms–1000ms)',
+          status,
+          summary: findings[0]?.message || 'Checked',
+          findings
+        });
+      }
+
+      const summary = { pass: 0, warn: 0, fail: 0, info: 0 };
+      for (const c of checks) {
+        if (c.status === 'fail') summary.fail++;
+        else if (c.status === 'warn') summary.warn++;
+        else summary.pass++;
+      }
+      return { summary, checks };
+    }
+
+    function computeForensicDiff(castA, castB) {
+      const extractMeta = (cast) => {
+        const text = (cast.events || []).filter(e => e.type === 'o').map(e => stripAnsi(e.data)).join('');
+        const userHosts = [...new Set((text.match(/\b[a-zA-Z0-9._-]+@[a-zA-Z0-9._-]+\b/g) || []).filter(s => !s.includes('.com') && !s.includes('.org')))].slice(0, 6);
+        const srcIps = [];
+        let m;
+        const connRx = /(?:Connected to|inet)\s+(\d{1,3}(?:\.\d{1,3}){3})/g;
+        while ((m = connRx.exec(text)) !== null) {
+          if (!srcIps.includes(m[1])) srcIps.push(m[1]);
+        }
+
+        // Ephemeral per-session artifacts (explicitly excludes standalone target IPs/MACs)
+        const artifacts = new Set();
+        const addMatches = (rx, label) => {
+          rx.lastIndex = 0;
+          let mm;
+          while ((mm = rx.exec(text)) !== null) {
+            artifacts.add(`${label}: ${mm[0].trim().slice(0, 48)}`);
+          }
+        };
+        addMatches(/\bpid[=:\s]+\d{2,6}\b|\[\d{3,6}\]/gi, 'PID');
+        addMatches(/\b(?:127\.0\.0\.1|localhost):\d{4,5}\b|\bsport\s+\d{4,5}\b/gi, 'Ephemeral Port');
+        addMatches(/\b0\.\d{4,6}s\s+latency\b/gi, 'Nmap Latency');
+        addMatches(/\bsalt[:=\s]+[0-9a-fA-F]{8,}\b/gi, 'Salt');
+        addMatches(/\b(?:tid|thread(?:_id)?|uptime)[:=\s]+\S+/gi, 'Session Token');
+
+        // Commands
+        const cmds = [];
+        const lines = text.replace(/\r/g, '').split('\n');
+        const cmdRx = /(?:┌──\([^\n]*\)\-\[[^\]]*\]\s*(?:\r?\n)?└─[$#]|[$#❯➜%])\s+(.+)$/;
+        for (const ln of lines) {
+          const cm = cmdRx.exec(ln);
+          if (cm && cm[1].trim()) cmds.push(cm[1].trim().slice(0, 60));
+        }
+        return { text, userHosts, srcIps, artifacts: [...artifacts], cmds };
+      };
+
+      const metaA = extractMeta(castA);
+      const metaB = extractMeta(castB);
+      const setB = new Set(metaB.artifacts);
+      const sharedArtifacts = metaA.artifacts.filter(a => setB.has(a));
+
+      // Timing vectors (cap/downsample > 2000 events to <= 1000)
+      const getDeltas = (events) => {
+        const raw = [];
+        for (let i = 1; i < events.length; i++) {
+          raw.push(Math.max(0, events[i].time - events[i - 1].time));
+        }
+        if (raw.length === 0) return [0];
+        if (raw.length > 2000) {
+          const target = 1000;
+          const bucket = raw.length / target;
+          const out = [];
+          for (let i = 0; i < target; i++) {
+            const s = Math.floor(i * bucket);
+            const e = Math.max(s + 1, Math.floor((i + 1) * bucket));
+            let sum = 0;
+            for (let j = s; j < e; j++) sum += raw[j];
+            out.push(sum / (e - s));
+          }
+          return out;
+        }
+        return raw;
+      };
+
+      const normalizeVec = (vec) => {
+        const mean = vec.reduce((a, b) => a + b, 0) / vec.length;
+        const std = Math.sqrt(vec.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / vec.length) || 1;
+        return vec.map(v => (v - mean) / std);
+      };
+
+      const dA = normalizeVec(getDeltas(castA.events || []));
+      const dB = normalizeVec(getDeltas(castB.events || []));
+
+      // Pearson on overlapping/resampled equal length
+      const len = Math.min(dA.length, dB.length, 1000);
+      let num = 0, denA = 0, denB = 0;
+      for (let i = 0; i < len; i++) {
+        const a = dA[Math.floor((i / len) * dA.length)];
+        const b = dB[Math.floor((i / len) * dB.length)];
+        num += a * b;
+        denA += a * a;
+        denB += b * b;
+      }
+      const pearson = (denA > 0 && denB > 0) ? Math.max(-1, Math.min(1, num / Math.sqrt(denA * denB))) : 0;
+
+      // Sakoe-Chiba Banded DTW (O(N * band))
+      const n = Math.min(dA.length, 600);
+      const m = Math.min(dB.length, 600);
+      const rA = Array.from({ length: n }, (_, i) => dA[Math.floor((i / n) * dA.length)]);
+      const rB = Array.from({ length: m }, (_, i) => dB[Math.floor((i / m) * dB.length)]);
+      const band = Math.max(15, Math.floor(Math.max(n, m) * 0.1));
+      const INF = 1e12;
+      let prev = new Float64Array(m + 1).fill(INF);
+      let curr = new Float64Array(m + 1).fill(INF);
+      prev[0] = 0;
+
+      for (let i = 1; i <= n; i++) {
+        curr.fill(INF);
+        const jStart = Math.max(1, i - band);
+        const jEnd = Math.min(m, i + band);
+        for (let j = jStart; j <= jEnd; j++) {
+          const cost = Math.abs(rA[i - 1] - rB[j - 1]);
+          curr[j] = cost + Math.min(prev[j], curr[j - 1], prev[j - 1]);
+        }
+        [prev, curr] = [curr, prev];
+      }
+      const dtwNorm = prev[m] / Math.max(1, n + m);
+      const dtwScore = Math.max(0, Math.min(100, (1 - Math.min(1, dtwNorm / 2)) * 100));
+      const pearsonScore = ((pearson + 1) / 2) * 100;
+      const timingSimilarity = Math.round((pearsonScore * 0.45) + (dtwScore * 0.55));
+
+      // Command-order LCS similarity
+      const cA = metaA.cmds.slice(0, 200);
+      const cB = metaB.cmds.slice(0, 200);
+      let cmdSimilarity = 0;
+      if (cA.length === 0 && cB.length === 0) {
+        cmdSimilarity = 100;
+      } else if (cA.length > 0 && cB.length > 0) {
+        const dp = Array.from({ length: cA.length + 1 }, () => new Uint16Array(cB.length + 1));
+        for (let i = 1; i <= cA.length; i++) {
+          for (let j = 1; j <= cB.length; j++) {
+            dp[i][j] = cA[i - 1] === cB[j - 1] ? dp[i - 1][j - 1] + 1 : Math.max(dp[i - 1][j], dp[i][j - 1]);
+          }
+        }
+        cmdSimilarity = Math.round((2 * dp[cA.length][cB.length] / (cA.length + cB.length)) * 100);
+      }
+
+      return {
+        metaA,
+        metaB,
+        sharedArtifacts,
+        pearson,
+        dtwNorm,
+        timingSimilarity,
+        cmdSimilarity,
+        curveA: rA,
+        curveB: rB
+      };
     }
 
     /**
@@ -1439,6 +2005,12 @@
         // Mode Switcher (Player / Editor)
         document.getElementById('modePlayerBtn')?.addEventListener('click', () => this.setMode('player'));
         document.getElementById('modeEditorBtn')?.addEventListener('click', () => this.setMode('editor'));
+
+        // Integrity Audit & Player Compare buttons
+        document.getElementById('auditBtn')?.addEventListener('click', () => this.openAuditModal());
+        document.getElementById('closeAuditModalBtn')?.addEventListener('click', () => document.getElementById('auditModal')?.classList.add('hidden'));
+        document.getElementById('dismissAuditModalBtn')?.addEventListener('click', () => document.getElementById('auditModal')?.classList.add('hidden'));
+        document.getElementById('playerCompareBtn')?.addEventListener('click', () => this.editor?.openCompareModal());
 
         // Live hashchange deep-linking (#t=...)
         window.addEventListener('hashchange', () => this.checkUrlDeepLink());
@@ -1961,64 +2533,7 @@
           }
           this.pause();
 
-          const lines = rawText.trim().split('\n');
-          if (lines.length === 0) throw new Error('File is empty');
-
-          let headerObj = {};
-          let parsedEvents = [];
-
-          // Try parsing line 1 as header, fallback to multi-line JSON (v1)
-          try {
-            headerObj = JSON.parse(lines[0]);
-          } catch (e) {
-            try {
-              headerObj = JSON.parse(rawText);
-            } catch (e2) {
-              throw new Error('Invalid JSON header in .cast recording');
-            }
-          }
-
-          if (Array.isArray(headerObj.stdout)) {
-            // Asciinema v1 format
-            let cumulativeTime = 0;
-            headerObj.stdout.forEach(item => {
-              const dt = parseFloat(item[0]);
-              if (!Number.isFinite(dt)) return;
-              cumulativeTime += dt;
-              parsedEvents.push({
-                time: cumulativeTime,
-                type: 'o',
-                data: item[1]
-              });
-            });
-          } else {
-            // Asciinema v2 (absolute) & v3 (relative delta) formats
-            const isV3 = headerObj.version === 3;
-            let cumulativeTime = 0;
-            for (let i = 1; i < lines.length; i++) {
-              const line = lines[i].trim();
-              if (!line || line.startsWith('#')) continue;
-              try {
-                const tuple = JSON.parse(line);
-                if (Array.isArray(tuple) && tuple.length >= 3) {
-                  const t = parseFloat(tuple[0]);
-                  if (!Number.isFinite(t)) continue;
-                  cumulativeTime = isV3 ? (cumulativeTime + t) : t;
-                  parsedEvents.push({
-                    time: cumulativeTime,
-                    type: tuple[1],
-                    data: tuple[2]
-                  });
-                }
-              } catch (err) {
-                // Ignore single malformed lines
-              }
-            }
-          }
-
-          if (parsedEvents.length === 0) {
-            throw new Error('No valid terminal events found');
-          }
+          const { header: headerObj, events: parsedEvents } = parseCastText(rawText);
 
           this.header = headerObj;
           this.events = parsedEvents;
@@ -2579,6 +3094,74 @@
         this.showToast(`Trimmed .cast file downloaded (${this.formatTime(endT - startT)})`, 'scissors');
       }
 
+      openAuditModal() {
+        const modal = document.getElementById('auditModal');
+        const container = document.getElementById('auditChecksContainer');
+        if (!modal || !container) return;
+
+        const useEditor = this.currentMode === 'editor' && this.editor?.events?.length;
+        const header = useEditor ? this.editor.header : this.header;
+        const events = useEditor ? this.editor.events : this.events;
+        const label = document.getElementById('auditSourceLabel');
+        if (label) label.textContent = useEditor ? '(Editor Buffer)' : '(Player Stream)';
+
+        const report = runCastIntegrityAudit(header, events);
+        document.getElementById('auditPassBadge').textContent = `${report.summary.pass} Pass`;
+        document.getElementById('auditWarnBadge').textContent = `${report.summary.warn} Warn`;
+        document.getElementById('auditFailBadge').textContent = `${report.summary.fail} Fail`;
+
+        const statusBadge = (st) => {
+          if (st === 'fail') return '<span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 font-semibold text-[10px] uppercase">Fail</span>';
+          if (st === 'warn') return '<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 font-semibold text-[10px] uppercase">Warn</span>';
+          if (st === 'info') return '<span class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-semibold text-[10px] uppercase">Info</span>';
+          return '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-semibold text-[10px] uppercase">Pass</span>';
+        };
+
+        container.innerHTML = '';
+        report.checks.forEach((chk) => {
+          const det = document.createElement('details');
+          det.open = chk.status !== 'pass';
+          det.className = 'rounded-lg bg-slate-950/80 border border-slate-800 p-3 text-xs';
+          const summaryEl = document.createElement('summary');
+          summaryEl.className = 'cursor-pointer flex items-center justify-between gap-2 select-none';
+          summaryEl.innerHTML = `
+            <div class="flex items-center gap-2 min-w-0">
+              ${statusBadge(chk.status)}
+              <span class="font-semibold text-white">${this.escapeHtml(chk.title)}</span>
+            </div>
+            <span class="text-[11px] text-slate-400 truncate max-w-md">${this.escapeHtml(chk.summary)}</span>
+          `;
+          det.appendChild(summaryEl);
+
+          const body = document.createElement('div');
+          body.className = 'mt-2.5 pt-2.5 border-t border-slate-800/80 space-y-1.5';
+          chk.findings.forEach((f) => {
+            const row = document.createElement('div');
+            row.className = 'flex items-center justify-between gap-2 text-[11px] font-mono-term text-slate-300';
+            const left = document.createElement('span');
+            left.textContent = `• ${f.message}`;
+            row.appendChild(left);
+            if (f.time !== null && Number.isFinite(f.time)) {
+              const tBtn = document.createElement('button');
+              tBtn.type = 'button';
+              tBtn.className = 'px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 shrink-0';
+              tBtn.textContent = this.formatTime(f.time);
+              tBtn.addEventListener('click', () => {
+                modal.classList.add('hidden');
+                this.setMode('player');
+                this.seek(f.time);
+              });
+              row.appendChild(tBtn);
+            }
+            body.appendChild(row);
+          });
+          det.appendChild(body);
+          container.appendChild(det);
+        });
+
+        modal.classList.remove('hidden');
+      }
+
       /**
        * Clipboard & Transcript Generation
        */
@@ -3072,6 +3655,7 @@
         this.viewMode = 'events'; // 'events' | 'blocks'
         this.cmpOrigTerm = null;
         this.cmpEditTerm = null;
+        this.secondCast = null;
         this.spliceTerm = null;
         this.spliceTimers = [];
         this.lastSpliceConfig = null;
@@ -3159,6 +3743,30 @@
         document.getElementById('dismissCompareModalBtn')?.addEventListener('click', () => this.compareModal?.classList.add('hidden'));
         document.getElementById('cmpTabVisualBtn')?.addEventListener('click', () => this.setCompareTab('visual'));
         document.getElementById('cmpTabDiffBtn')?.addEventListener('click', () => this.setCompareTab('diff'));
+        document.getElementById('cmpTabForensicBtn')?.addEventListener('click', () => this.setCompareTab('forensic'));
+        document.getElementById('cmpLoadSecondBtn')?.addEventListener('click', () => document.getElementById('cmpSecondFileInput')?.click());
+        document.getElementById('cmpResetModeBtn')?.addEventListener('click', () => {
+          this.secondCast = null;
+          this.openCompareModal();
+        });
+        document.getElementById('cmpSecondFileInput')?.addEventListener('change', (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            try {
+              const parsed = parseCastText(ev.target.result);
+              this.secondCast = { name: file.name, header: parsed.header, events: parsed.events };
+              this.openCompareModal();
+              this.setCompareTab('forensic');
+              this.player.showToast(`Loaded Cast B: ${file.name}`, 'code-compare');
+            } catch (err) {
+              this.player.showToast(`Failed to load second cast: ${err.message}`, 'triangle-exclamation');
+            }
+          };
+          reader.readAsText(file);
+          e.target.value = '';
+        });
         document.getElementById('cmpProgressScrubber')?.addEventListener('input', (e) => {
           this.renderCompareAtRatio(parseFloat(e.target.value) / 100);
         });
@@ -4473,25 +5081,26 @@
       }
 
       setCompareTab(tab) {
-        const vPane = document.getElementById('cmpVisualPane');
-        const dPane = document.getElementById('cmpDiffPane');
-        const vBtn = document.getElementById('cmpTabVisualBtn');
-        const dBtn = document.getElementById('cmpTabDiffBtn');
-        if (tab === 'diff') {
-          vPane?.classList.add('hidden');
-          dPane?.classList.remove('hidden');
-          vBtn?.classList.remove('bg-cyan-600', 'text-white', 'font-semibold');
-          vBtn?.classList.add('text-slate-300', 'font-medium');
-          dBtn?.classList.add('bg-cyan-600', 'text-white', 'font-semibold');
-          dBtn?.classList.remove('text-slate-300', 'font-medium');
-        } else {
-          dPane?.classList.add('hidden');
-          vPane?.classList.remove('hidden');
-          dBtn?.classList.remove('bg-cyan-600', 'text-white', 'font-semibold');
-          dBtn?.classList.add('text-slate-300', 'font-medium');
-          vBtn?.classList.add('bg-cyan-600', 'text-white', 'font-semibold');
-          vBtn?.classList.remove('text-slate-300', 'font-medium');
-        }
+        const panes = {
+          visual: document.getElementById('cmpVisualPane'),
+          diff: document.getElementById('cmpDiffPane'),
+          forensic: document.getElementById('cmpForensicPane')
+        };
+        const btns = {
+          visual: document.getElementById('cmpTabVisualBtn'),
+          diff: document.getElementById('cmpTabDiffBtn'),
+          forensic: document.getElementById('cmpTabForensicBtn')
+        };
+        Object.keys(panes).forEach((k) => {
+          const active = k === tab;
+          panes[k]?.classList.toggle('hidden', !active);
+          btns[k]?.classList.toggle('bg-cyan-600', active);
+          btns[k]?.classList.toggle('text-white', active);
+          btns[k]?.classList.toggle('font-semibold', active);
+          btns[k]?.classList.toggle('text-slate-300', !active);
+          btns[k]?.classList.toggle('font-medium', !active);
+        });
+        if (tab === 'forensic') this.renderForensicDiff();
       }
 
       ensureCompareTerminals() {
@@ -4553,29 +5162,48 @@
         return lines;
       }
 
+      _getComparePair() {
+        if (this.secondCast) {
+          return {
+            castA: { label: 'CAST A (Current)', header: this.header, events: this.events },
+            castB: { label: `CAST B (${this.secondCast.name})`, header: this.secondCast.header, events: this.secondCast.events }
+          };
+        }
+        return {
+          castA: { label: 'ORIGINAL INPUT', header: this.originalHeader, events: this.originalEvents },
+          castB: { label: 'EDITED OUTPUT', header: this.header, events: this.events }
+        };
+      }
+
       openCompareModal() {
         if (!this.compareModal) return;
         this.compareModal.classList.remove('hidden');
         this.setCompareTab('visual');
 
-        const origDur = this.originalEvents.length ? this.originalEvents[this.originalEvents.length - 1].time : 0;
-        const editDur = this.getDuration();
+        const { castA, castB } = this._getComparePair();
+        const titleEl = document.getElementById('compareModalTitle');
+        const resetBtn = document.getElementById('cmpResetModeBtn');
+        if (titleEl) titleEl.textContent = this.secondCast ? `Forensic Compare: Current vs. ${this.secondCast.name}` : 'Compare Original vs. Edited';
+        resetBtn?.classList.toggle('hidden', !this.secondCast);
+
+        const origDur = castA.events.length ? castA.events[castA.events.length - 1].time : 0;
+        const editDur = castB.events.length ? castB.events[castB.events.length - 1].time : 0;
         const durDelta = editDur - origDur;
-        const evDelta = this.events.length - this.originalEvents.length;
+        const evDelta = castB.events.length - castA.events.length;
 
         document.getElementById('cmpDurOrig').textContent = this.player.formatTime(origDur);
         document.getElementById('cmpDurEdit').textContent = this.player.formatTime(editDur);
         document.getElementById('cmpDurDelta').textContent = `(${durDelta >= 0 ? '+' : ''}${durDelta.toFixed(2)}s)`;
-        document.getElementById('cmpEvOrig').textContent = String(this.originalEvents.length);
-        document.getElementById('cmpEvEdit').textContent = String(this.events.length);
+        document.getElementById('cmpEvOrig').textContent = String(castA.events.length);
+        document.getElementById('cmpEvEdit').textContent = String(castB.events.length);
         document.getElementById('cmpEvDelta').textContent = `(${evDelta >= 0 ? '+' : ''}${evDelta})`;
 
         const metaChanges = [];
-        if ((this.originalHeader.title || '') !== (this.header.title || '')) metaChanges.push('title');
-        const ow = this.originalHeader.term?.cols || this.originalHeader.width || 80;
-        const oh = this.originalHeader.term?.rows || this.originalHeader.height || 24;
-        const ew = this.header.term?.cols || this.header.width || 80;
-        const eh = this.header.term?.rows || this.header.height || 24;
+        if ((castA.header.title || '') !== (castB.header.title || '')) metaChanges.push('title');
+        const ow = castA.header.term?.cols || castA.header.width || 80;
+        const oh = castA.header.term?.rows || castA.header.height || 24;
+        const ew = castB.header.term?.cols || castB.header.width || 80;
+        const eh = castB.header.term?.rows || castB.header.height || 24;
         if (ow !== ew || oh !== eh) metaChanges.push(`size ${ow}x${oh}→${ew}x${eh}`);
         document.getElementById('cmpMetaDiff').textContent = metaChanges.length ? `Metadata: ${metaChanges.join(', ')}` : 'Metadata unchanged';
 
@@ -4593,16 +5221,17 @@
         const pctEl = document.getElementById('cmpProgressPct');
         if (pctEl) pctEl.textContent = `${Math.round(ratio * 100)}%`;
 
-        const origDur = this.originalEvents.length ? this.originalEvents[this.originalEvents.length - 1].time : 0;
-        const editDur = this.getDuration();
+        const { castA, castB } = this._getComparePair();
+        const origDur = castA.events.length ? castA.events[castA.events.length - 1].time : 0;
+        const editDur = castB.events.length ? castB.events[castB.events.length - 1].time : 0;
         const origT = origDur * ratio;
         const editT = editDur * ratio;
 
         document.getElementById('cmpOrigTimeLabel').textContent = this.player.formatTime(origT);
         document.getElementById('cmpEditTimeLabel').textContent = this.player.formatTime(editT);
 
-        this.replayCastIntoTerm(this.cmpOrigTerm, this.originalHeader, this.originalEvents, origT);
-        this.replayCastIntoTerm(this.cmpEditTerm, this.header, this.events, editT);
+        this.replayCastIntoTerm(this.cmpOrigTerm, castA.header, castA.events, origT);
+        this.replayCastIntoTerm(this.cmpEditTerm, castB.header, castB.events, editT);
 
         await Promise.all([
           new Promise(r => this.cmpOrigTerm.write('', r)),
@@ -4643,6 +5272,66 @@
         if (diffOut) {
           diffOut.innerHTML = diffHtml.length ? diffHtml.join('\n') : '<span class="text-slate-500">Both terminal screens are empty at this timestamp.</span>';
         }
+      }
+
+      renderForensicDiff() {
+        const { castA, castB } = this._getComparePair();
+        const res = computeForensicDiff(castA, castB);
+
+        document.getElementById('forensicTimingSim').textContent = `${res.timingSimilarity}%`;
+        document.getElementById('forensicTimingDetail').textContent = `Pearson r=${res.pearson.toFixed(3)}, Banded DTW=${res.dtwNorm.toFixed(3)}`;
+        document.getElementById('forensicCmdSim').textContent = `${res.cmdSimilarity}%`;
+        document.getElementById('forensicCmdDetail').textContent = `${res.metaA.cmds.length} vs ${res.metaB.cmds.length} command(s)`;
+        document.getElementById('forensicArtifactCount').textContent = String(res.sharedArtifacts.length);
+
+        const cvs = document.getElementById('cmpForensicCanvas');
+        if (cvs) {
+          const w = cvs.clientWidth || 600;
+          const h = 96;
+          cvs.width = w;
+          cvs.height = h;
+          const ctx = cvs.getContext('2d');
+          ctx.clearRect(0, 0, w, h);
+          const drawCurve = (arr, color) => {
+            if (!arr.length) return;
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            for (let i = 0; i < arr.length; i++) {
+              const x = (i / Math.max(1, arr.length - 1)) * w;
+              const y = h / 2 - Math.max(-2.5, Math.min(2.5, arr[i])) * (h / 6);
+              if (i === 0) ctx.moveTo(x, y);
+              else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+          };
+          drawCurve(res.curveA, 'rgba(34, 211, 238, 0.85)');
+          drawCurve(res.curveB, 'rgba(251, 191, 36, 0.85)');
+        }
+
+        const tsA = Number(castA.header.timestamp) || 0;
+        const tsB = Number(castB.header.timestamp) || 0;
+        const tsDelta = (tsA && tsB) ? `${tsB - tsA >= 0 ? '+' : ''}${tsB - tsA}s` : 'N/A';
+        const dimA = `${castA.header.term?.cols || castA.header.width || 80}x${castA.header.term?.rows || castA.header.height || 24}`;
+        const dimB = `${castB.header.term?.cols || castB.header.width || 80}x${castB.header.term?.rows || castB.header.height || 24}`;
+        const esc = (s) => this.player.escapeHtml(String(s || '—'));
+
+        document.getElementById('forensicHeaderTable').innerHTML = `
+          <div class="font-semibold text-slate-200 mb-2">Header & Identity Comparison</div>
+          <div class="grid grid-cols-3 gap-2 font-mono-term text-[11px] border-t border-slate-800 pt-2">
+            <div class="text-slate-400">Timestamp (Δ ${tsDelta})</div><div>${tsA || '—'}</div><div>${tsB || '—'}</div>
+            <div class="text-slate-400">Dimensions</div><div>${dimA}</div><div>${dimB}</div>
+            <div class="text-slate-400">Title</div><div class="truncate">${esc(castA.header.title)}</div><div class="truncate">${esc(castB.header.title)}</div>
+            <div class="text-slate-400">SHELL / TERM</div><div>${esc(castA.header.env?.SHELL)} / ${esc(castA.header.env?.TERM || castA.header.term?.type)}</div><div>${esc(castB.header.env?.SHELL)} / ${esc(castB.header.env?.TERM || castB.header.term?.type)}</div>
+            <div class="text-slate-400">Prompt user@host</div><div>${esc(res.metaA.userHosts.join(', '))}</div><div>${esc(res.metaB.userHosts.join(', '))}</div>
+            <div class="text-slate-400">Source IPs</div><div>${esc(res.metaA.srcIps.join(', '))}</div><div>${esc(res.metaB.srcIps.join(', '))}</div>
+          </div>`;
+
+        document.getElementById('forensicArtifactsList').innerHTML = `
+          <div class="font-semibold text-slate-200 mb-2">Shared Per-Session Ephemeral Artifacts (${res.sharedArtifacts.length})</div>
+          ${res.sharedArtifacts.length === 0
+            ? '<div class="text-slate-500 text-[11px]">No matching ephemeral artifacts (PIDs, salts, ephemeral ports, Nmap latencies) found across both casts.</div>'
+            : `<div class="flex flex-wrap gap-1.5 font-mono-term text-[11px]">${res.sharedArtifacts.map(a => `<span class="px-2 py-0.5 rounded bg-rose-950/60 text-rose-300 border border-rose-800/60">${esc(a)}</span>`).join('')}</div>`}`;
       }
 
       downloadCast(preset = 'native') {
