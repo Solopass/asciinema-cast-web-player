@@ -1217,6 +1217,7 @@
             <i class="fa-solid fa-folder-plus text-[11px]"></i>
             <span>Select .cast Files</span>
           </button>
+          <button id="triageClearBtn" type="button" class="px-2.5 py-1 rounded-lg bg-rose-950/60 hover:bg-rose-900/70 text-rose-300 border border-rose-800/60 text-xs font-medium">Clear</button>
           <button id="triageExportJsonBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium">Export .json</button>
           <button id="triageExportMdBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium">Export .md</button>
           <button id="closeTriageModalBtn" class="text-slate-400 hover:text-white ml-1"><i class="fa-solid fa-xmark"></i></button>
@@ -1576,7 +1577,11 @@
         const rows = parseInt(h.term?.rows || h.height || prevRows, 10);
 
         if (idx > 0) {
+          const prevFinal = merged.length > 0 ? merged[merged.length - 1].time : cursorTime;
           cursorTime = roundTimestamp(cursorTime + Math.max(0, gapSec));
+          if (cursorTime <= prevFinal) {
+            cursorTime = roundTimestamp(prevFinal + 0.000001);
+          }
           if (insertClear) {
             merged.push({ time: cursorTime, type: 'o', data: '\x1b[2J\x1b[H' });
           }
@@ -2612,6 +2617,13 @@
             else { this.triageSort.key = key; this.triageSort.dir = key === 'name' ? 1 : -1; }
             this.renderTriageTable();
           });
+        });
+        document.getElementById('triageClearBtn')?.addEventListener('click', () => {
+          this.triageItems = [];
+          const cnt = document.getElementById('triageFileCount');
+          if (cnt) cnt.textContent = '0 files loaded';
+          this.renderTriageTable();
+          this.renderTriageMatrix();
         });
         document.getElementById('triageExportJsonBtn')?.addEventListener('click', () => this.exportTriageReport('json'));
         document.getElementById('triageExportMdBtn')?.addEventListener('click', () => this.exportTriageReport('md'));
