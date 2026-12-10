@@ -427,6 +427,10 @@
         </div>
 
         <div class="flex items-center gap-2">
+          <button id="editorCompareBtn" title="Compare Original Input vs Edited Cast" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 text-xs font-medium flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-code-compare text-[11px]"></i>
+            <span>Compare</span>
+          </button>
           <button id="editorResetBtn" title="Discard edits and reload from Player" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-xs font-medium flex items-center gap-1.5 transition">
             <i class="fa-solid fa-arrows-rotate text-[11px]"></i>
             <span>Reload</span>
@@ -484,18 +488,28 @@
             </div>
           </div>
 
-          <!-- Compress Idle Gaps -->
+          <!-- Condense Idle Gaps -->
           <div class="space-y-2">
             <h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
               <i class="fa-solid fa-compress text-amber-400"></i>
-              <span>Compress Idle Gaps</span>
+              <span>Condense Idle Gaps</span>
             </h3>
-            <div class="bg-slate-950/70 p-2.5 rounded-lg border border-slate-800 flex items-end gap-2 text-xs">
-              <div class="flex-1">
-                <label class="text-[10px] text-slate-400 block mb-0.5">Max Pause (sec)</label>
-                <input type="number" id="edMaxIdleInput" value="1.5" min="0.05" step="0.1" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white font-mono-term outline-none focus:border-cyan-500">
+            <div class="bg-slate-950/70 p-2.5 rounded-lg border border-slate-800 space-y-2 text-xs">
+              <div class="flex items-center gap-1">
+                <span class="text-[10px] text-slate-500 mr-0.5">Cap:</span>
+                <button type="button" class="ed-gap-preset px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-[10px] font-mono-term transition" data-gap="0.25">0.25s</button>
+                <button type="button" class="ed-gap-preset px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-[10px] font-mono-term transition" data-gap="0.5">0.5s</button>
+                <button type="button" class="ed-gap-preset px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-700/60 text-[10px] font-mono-term transition" data-gap="1.0">1.0s</button>
+                <button type="button" class="ed-gap-preset px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-[10px] font-mono-term transition" data-gap="2.0">2.0s</button>
               </div>
-              <button id="edCompressIdleBtn" class="px-3 py-1 rounded bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 font-medium text-xs transition">Compress</button>
+              <div class="flex items-end gap-2">
+                <div class="flex-1">
+                  <label class="text-[10px] text-slate-400 block mb-0.5">Max Pause (sec)</label>
+                  <input type="number" id="edMaxIdleInput" value="1.0" min="0.05" step="0.05" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white font-mono-term outline-none focus:border-cyan-500">
+                </div>
+                <button id="edCompressIdleBtn" class="px-3 py-1 rounded bg-amber-600 hover:bg-amber-500 text-slate-950 font-semibold text-xs transition">Condense</button>
+              </div>
+              <p id="edGapPreviewText" class="text-[10px] text-slate-400 font-mono-term">Analyzing gaps...</p>
             </div>
           </div>
 
@@ -815,6 +829,70 @@
       </div>
       <div class="flex justify-end pt-2 border-t border-slate-800">
         <button id="dismissShortcutsModalBtn" class="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-medium">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- COMPARE ORIGINAL VS EDITED MODAL -->
+  <div id="editorCompareModal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-slate-800 rounded-xl shadow-2xl max-w-6xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2.5">
+          <i class="fa-solid fa-code-compare text-cyan-400 text-sm"></i>
+          <h3 class="font-bold text-sm text-white">Compare Original vs. Edited</h3>
+          <span id="compareMatchBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 font-mono-term">Checking...</span>
+        </div>
+        <button id="closeCompareModalBtn" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <!-- Summary Diff Strip -->
+      <div id="compareSummaryBar" class="px-5 py-2.5 bg-slate-950/70 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs shrink-0">
+        <div class="flex flex-wrap items-center gap-4 font-mono-term">
+          <span>Duration: <span id="cmpDurOrig" class="text-slate-400">00:00</span> → <span id="cmpDurEdit" class="text-white font-semibold">00:00</span> <span id="cmpDurDelta" class="text-amber-400"></span></span>
+          <span>Events: <span id="cmpEvOrig" class="text-slate-400">0</span> → <span id="cmpEvEdit" class="text-white font-semibold">0</span> <span id="cmpEvDelta" class="text-cyan-400"></span></span>
+          <span id="cmpMetaDiff" class="text-slate-400"></span>
+        </div>
+        <div class="flex items-center bg-slate-800 border border-slate-700 rounded-lg p-0.5">
+          <button id="cmpTabVisualBtn" class="px-2.5 py-1 rounded text-xs font-semibold bg-cyan-600 text-white transition">Side-by-Side Terminal</button>
+          <button id="cmpTabDiffBtn" class="px-2.5 py-1 rounded text-xs font-medium text-slate-300 hover:text-white transition">Final Screen Diff</button>
+        </div>
+      </div>
+
+      <!-- Tab 1: Side-by-Side Terminal Preview -->
+      <div id="cmpVisualPane" class="flex-1 flex flex-col overflow-hidden min-h-0 p-4 gap-3">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 flex-1 min-h-0 overflow-auto">
+          <div class="flex flex-col bg-slate-950 border border-slate-800 rounded-lg overflow-hidden">
+            <div class="px-3 py-1.5 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between text-[11px] font-mono-term">
+              <span class="text-slate-300 font-semibold">ORIGINAL INPUT</span>
+              <span id="cmpOrigTimeLabel" class="text-slate-400">00:00</span>
+            </div>
+            <div id="compareOrigTerm" class="p-2 flex-1 overflow-auto min-h-[260px]"></div>
+          </div>
+          <div class="flex flex-col bg-slate-950 border border-slate-800 rounded-lg overflow-hidden">
+            <div class="px-3 py-1.5 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between text-[11px] font-mono-term">
+              <span class="text-cyan-300 font-semibold">EDITED OUTPUT</span>
+              <span id="cmpEditTimeLabel" class="text-slate-400">00:00</span>
+            </div>
+            <div id="compareEditTerm" class="p-2 flex-1 overflow-auto min-h-[260px]"></div>
+          </div>
+        </div>
+
+        <!-- Synced Progress Scrubber -->
+        <div class="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 flex items-center gap-3 text-xs shrink-0">
+          <span class="text-slate-400 font-mono-term shrink-0">Progress:</span>
+          <input type="range" id="cmpProgressScrubber" min="0" max="100" value="100" step="0.5" class="scrubber flex-1 cursor-pointer">
+          <span id="cmpProgressPct" class="font-mono-term text-cyan-300 w-10 text-right">100%</span>
+          <button id="cmpJumpEndBtn" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium shrink-0">End (100%)</button>
+        </div>
+      </div>
+
+      <!-- Tab 2: Final Screen Line Diff -->
+      <div id="cmpDiffPane" class="flex-1 overflow-auto p-4 hidden min-h-0">
+        <pre id="cmpDiffOutput" class="bg-slate-950 border border-slate-800 rounded-lg p-3 text-xs font-mono-term leading-relaxed overflow-x-auto"></pre>
+      </div>
+
+      <div class="px-5 py-3 border-t border-slate-800 flex justify-end gap-2 shrink-0">
+        <button id="dismissCompareModalBtn" class="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-medium">Close</button>
       </div>
     </div>
   </div>
@@ -1460,6 +1538,7 @@
         this.exportModal?.classList.add('hidden');
         this.metaModal?.classList.add('hidden');
         this.shortcutsModal?.classList.add('hidden');
+        document.getElementById('editorCompareModal')?.classList.add('hidden');
         if (this.gifProgressOverlay && !this.gifProgressOverlay.classList.contains('hidden')) {
           this._gifCancelled = true;
           this.gifProgressOverlay.classList.add('hidden');
@@ -2826,15 +2905,19 @@
         this.player = player;
         this.header = {};
         this.events = [];
+        this.originalHeader = {};
+        this.originalEvents = [];
         this.undoStack = [];
         this.redoStack = [];
         this.isDirty = false;
         this.page = 1;
         this.pageSize = 100;
+        this.cmpOrigTerm = null;
+        this.cmpEditTerm = null;
 
         this.initRefs();
         this.bindEvents();
-        this.syncFromPlayer();
+        this.syncFromPlayer(true);
       }
 
       initRefs() {
@@ -2857,17 +2940,35 @@
         this.hIdle = document.getElementById('edHeaderIdle');
         this.hShell = document.getElementById('edHeaderShell');
         this.hTerm = document.getElementById('edHeaderTerm');
+        this.maxIdleInput = document.getElementById('edMaxIdleInput');
+        this.gapPreviewText = document.getElementById('edGapPreviewText');
+        this.compareModal = document.getElementById('editorCompareModal');
       }
 
       bindEvents() {
         this.undoBtn?.addEventListener('click', () => this.undo());
         this.redoBtn?.addEventListener('click', () => this.redo());
+        document.getElementById('editorCompareBtn')?.addEventListener('click', () => this.openCompareModal());
         document.getElementById('editorResetBtn')?.addEventListener('click', () => {
-          this.syncFromPlayer();
-          this.player.showToast('Editor reloaded from Player', 'arrows-rotate');
+          this.syncFromPlayer(true);
+          this.player.showToast('Editor reloaded from Original Input', 'arrows-rotate');
         });
         document.getElementById('editorApplyBtn')?.addEventListener('click', () => this.applyToPlayer());
         document.getElementById('editorDownloadBtn')?.addEventListener('click', () => this.downloadCast());
+
+        // Compare Modal events
+        document.getElementById('closeCompareModalBtn')?.addEventListener('click', () => this.compareModal?.classList.add('hidden'));
+        document.getElementById('dismissCompareModalBtn')?.addEventListener('click', () => this.compareModal?.classList.add('hidden'));
+        document.getElementById('cmpTabVisualBtn')?.addEventListener('click', () => this.setCompareTab('visual'));
+        document.getElementById('cmpTabDiffBtn')?.addEventListener('click', () => this.setCompareTab('diff'));
+        document.getElementById('cmpProgressScrubber')?.addEventListener('input', (e) => {
+          this.renderCompareAtRatio(parseFloat(e.target.value) / 100);
+        });
+        document.getElementById('cmpJumpEndBtn')?.addEventListener('click', () => {
+          const sc = document.getElementById('cmpProgressScrubber');
+          if (sc) sc.value = '100';
+          this.renderCompareAtRatio(1);
+        });
 
         // Header metadata changes
         const bindHeaderInput = (el, updater) => {
@@ -2905,9 +3006,23 @@
           if (this.header.term && v.trim()) this.header.term.type = v.trim();
         });
 
-        // Bulk tools
+        // Bulk tools: Condense Idle Gaps + presets
+        document.querySelectorAll('.ed-gap-preset').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const val = btn.dataset.gap;
+            if (this.maxIdleInput) this.maxIdleInput.value = val;
+            document.querySelectorAll('.ed-gap-preset').forEach(b => {
+              b.classList.remove('text-amber-300', 'border-amber-700/60');
+              b.classList.add('text-slate-300', 'border-slate-700');
+            });
+            btn.classList.add('text-amber-300', 'border-amber-700/60');
+            btn.classList.remove('text-slate-300', 'border-slate-700');
+            this.updateGapPreview();
+          });
+        });
+        this.maxIdleInput?.addEventListener('input', () => this.updateGapPreview());
         document.getElementById('edCompressIdleBtn')?.addEventListener('click', () => {
-          const maxGap = parseFloat(document.getElementById('edMaxIdleInput')?.value);
+          const maxGap = parseFloat(this.maxIdleInput?.value);
           if (!Number.isFinite(maxGap) || maxGap <= 0) {
             this.player.showToast('Max pause must be > 0', 'triangle-exclamation');
             return;
@@ -3026,13 +3141,17 @@
         this.dirtyBadge?.classList.toggle('hidden', !dirty);
       }
 
-      syncFromPlayer() {
+      syncFromPlayer(resetOriginal = !this.player._skipOriginalReset) {
         this.header = JSON.parse(JSON.stringify(this.player.header || { version: 2, width: 80, height: 24 }));
         this.events = (this.player.events || []).map(ev => ({
           time: Number(ev.time),
           type: ev.type,
           data: String(ev.data)
         }));
+        if (resetOriginal || this.originalEvents.length === 0) {
+          this.originalHeader = JSON.parse(JSON.stringify(this.header));
+          this.originalEvents = this.events.map(ev => ({ time: ev.time, type: ev.type, data: ev.data }));
+        }
         this.undoStack = [];
         this.redoStack = [];
         this.page = 1;
@@ -3060,6 +3179,37 @@
       updateStats() {
         if (this.statsBadge) {
           this.statsBadge.textContent = `${this.events.length} events • ${this.player.formatTime(this.getDuration())}`;
+        }
+        this.updateGapPreview();
+      }
+
+      analyzeGaps(maxGap) {
+        let count = 0;
+        let saved = 0;
+        let longest = 0;
+        for (let i = 1; i < this.events.length; i++) {
+          const gap = this.events[i].time - this.events[i - 1].time;
+          if (gap > longest) longest = gap;
+          if (gap > maxGap) {
+            count++;
+            saved += (gap - maxGap);
+          }
+        }
+        return { count, saved, longest };
+      }
+
+      updateGapPreview() {
+        if (!this.gapPreviewText) return;
+        const maxGap = parseFloat(this.maxIdleInput?.value);
+        if (!Number.isFinite(maxGap) || maxGap <= 0) {
+          this.gapPreviewText.textContent = 'Enter a positive pause threshold.';
+          return;
+        }
+        const { count, saved, longest } = this.analyzeGaps(maxGap);
+        if (count === 0) {
+          this.gapPreviewText.textContent = `No gaps > ${maxGap}s (longest ${longest.toFixed(2)}s)`;
+        } else {
+          this.gapPreviewText.textContent = `${count} gap(s) > ${maxGap}s • saves ${saved.toFixed(2)}s (max ${longest.toFixed(2)}s)`;
         }
       }
 
@@ -3342,10 +3492,181 @@
         const castStr = this.buildV2CastString();
         const title = this.header.title || 'edited.cast';
         this.markDirty(false);
+        this.player._skipOriginalReset = true;
         this.player.loadCastData(castStr, title);
+        this.player._skipOriginalReset = false;
         if (switchMode) {
           this.player.setMode('player');
           this.player.showToast('Applied edits to Player', 'check');
+        }
+      }
+
+      setCompareTab(tab) {
+        const vPane = document.getElementById('cmpVisualPane');
+        const dPane = document.getElementById('cmpDiffPane');
+        const vBtn = document.getElementById('cmpTabVisualBtn');
+        const dBtn = document.getElementById('cmpTabDiffBtn');
+        if (tab === 'diff') {
+          vPane?.classList.add('hidden');
+          dPane?.classList.remove('hidden');
+          vBtn?.classList.remove('bg-cyan-600', 'text-white', 'font-semibold');
+          vBtn?.classList.add('text-slate-300', 'font-medium');
+          dBtn?.classList.add('bg-cyan-600', 'text-white', 'font-semibold');
+          dBtn?.classList.remove('text-slate-300', 'font-medium');
+        } else {
+          dPane?.classList.add('hidden');
+          vPane?.classList.remove('hidden');
+          dBtn?.classList.remove('bg-cyan-600', 'text-white', 'font-semibold');
+          dBtn?.classList.add('text-slate-300', 'font-medium');
+          vBtn?.classList.add('bg-cyan-600', 'text-white', 'font-semibold');
+          vBtn?.classList.remove('text-slate-300', 'font-medium');
+        }
+      }
+
+      ensureCompareTerminals() {
+        const TerminalCtor = window.Terminal?.Terminal || window.Terminal;
+        if (!TerminalCtor) return false;
+        const theme = this.player.term?.options?.theme || this.player.themes['tokyo-night'];
+        if (!this.cmpOrigTerm) {
+          const el = document.getElementById('compareOrigTerm');
+          if (el) {
+            el.innerHTML = '';
+            this.cmpOrigTerm = new TerminalCtor({ cursorBlink: false, disableStdin: true, fontSize: 11, convertEol: true, theme });
+            this.cmpOrigTerm.open(el);
+          }
+        } else {
+          this.cmpOrigTerm.options.theme = theme;
+        }
+        if (!this.cmpEditTerm) {
+          const el = document.getElementById('compareEditTerm');
+          if (el) {
+            el.innerHTML = '';
+            this.cmpEditTerm = new TerminalCtor({ cursorBlink: false, disableStdin: true, fontSize: 11, convertEol: true, theme });
+            this.cmpEditTerm.open(el);
+          }
+        } else {
+          this.cmpEditTerm.options.theme = theme;
+        }
+        return !!(this.cmpOrigTerm && this.cmpEditTerm);
+      }
+
+      replayCastIntoTerm(term, header, events, targetTime) {
+        const initCols = parseInt(header.term?.cols || header.width || 80, 10);
+        const initRows = parseInt(header.term?.rows || header.height || 24, 10);
+        term.reset();
+        term.resize(initCols, initRows);
+        const chunks = [];
+        for (const ev of events) {
+          if (ev.time > targetTime) break;
+          if (ev.type === 'o') {
+            chunks.push(ev.data);
+          } else if (ev.type === 'r') {
+            if (chunks.length) { term.write(chunks.join('')); chunks.length = 0; }
+            const [c, r] = ev.data.split('x').map(Number);
+            if (c && r) term.resize(c, r);
+          }
+        }
+        if (chunks.length) term.write(chunks.join(''));
+        term.scrollToBottom();
+      }
+
+      readTermLines(term) {
+        const buf = term.buffer.active;
+        const startRow = Math.max(0, buf.viewportY);
+        const lines = [];
+        for (let r = 0; r < term.rows; r++) {
+          const line = buf.getLine(startRow + r);
+          lines.push(line ? line.translateToString(true) : '');
+        }
+        while (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
+        return lines;
+      }
+
+      openCompareModal() {
+        if (!this.compareModal) return;
+        this.compareModal.classList.remove('hidden');
+        this.setCompareTab('visual');
+
+        const origDur = this.originalEvents.length ? this.originalEvents[this.originalEvents.length - 1].time : 0;
+        const editDur = this.getDuration();
+        const durDelta = editDur - origDur;
+        const evDelta = this.events.length - this.originalEvents.length;
+
+        document.getElementById('cmpDurOrig').textContent = this.player.formatTime(origDur);
+        document.getElementById('cmpDurEdit').textContent = this.player.formatTime(editDur);
+        document.getElementById('cmpDurDelta').textContent = `(${durDelta >= 0 ? '+' : ''}${durDelta.toFixed(2)}s)`;
+        document.getElementById('cmpEvOrig').textContent = String(this.originalEvents.length);
+        document.getElementById('cmpEvEdit').textContent = String(this.events.length);
+        document.getElementById('cmpEvDelta').textContent = `(${evDelta >= 0 ? '+' : ''}${evDelta})`;
+
+        const metaChanges = [];
+        if ((this.originalHeader.title || '') !== (this.header.title || '')) metaChanges.push('title');
+        const ow = this.originalHeader.term?.cols || this.originalHeader.width || 80;
+        const oh = this.originalHeader.term?.rows || this.originalHeader.height || 24;
+        const ew = this.header.term?.cols || this.header.width || 80;
+        const eh = this.header.term?.rows || this.header.height || 24;
+        if (ow !== ew || oh !== eh) metaChanges.push(`size ${ow}x${oh}→${ew}x${eh}`);
+        document.getElementById('cmpMetaDiff').textContent = metaChanges.length ? `Metadata: ${metaChanges.join(', ')}` : 'Metadata unchanged';
+
+        if (!this.ensureCompareTerminals()) return;
+        const sc = document.getElementById('cmpProgressScrubber');
+        if (sc) sc.value = '100';
+        this.renderCompareAtRatio(1);
+      }
+
+      async renderCompareAtRatio(ratio) {
+        if (!this.cmpOrigTerm || !this.cmpEditTerm) return;
+        const pctEl = document.getElementById('cmpProgressPct');
+        if (pctEl) pctEl.textContent = `${Math.round(ratio * 100)}%`;
+
+        const origDur = this.originalEvents.length ? this.originalEvents[this.originalEvents.length - 1].time : 0;
+        const editDur = this.getDuration();
+        const origT = origDur * ratio;
+        const editT = editDur * ratio;
+
+        document.getElementById('cmpOrigTimeLabel').textContent = this.player.formatTime(origT);
+        document.getElementById('cmpEditTimeLabel').textContent = this.player.formatTime(editT);
+
+        this.replayCastIntoTerm(this.cmpOrigTerm, this.originalHeader, this.originalEvents, origT);
+        this.replayCastIntoTerm(this.cmpEditTerm, this.header, this.events, editT);
+
+        await Promise.all([
+          new Promise(r => this.cmpOrigTerm.write('', r)),
+          new Promise(r => this.cmpEditTerm.write('', r))
+        ]);
+
+        const origLines = this.readTermLines(this.cmpOrigTerm);
+        const editLines = this.readTermLines(this.cmpEditTerm);
+        const maxLen = Math.max(origLines.length, editLines.length);
+        let diffLines = 0;
+        const diffHtml = [];
+
+        for (let i = 0; i < maxLen; i++) {
+          const a = origLines[i] ?? '';
+          const b = editLines[i] ?? '';
+          if (a === b) {
+            diffHtml.push(`<span class="text-slate-400">  ${this.player.escapeHtml(a)}</span>`);
+          } else {
+            diffLines++;
+            if (i < origLines.length) diffHtml.push(`<span class="text-rose-400 bg-rose-950/40 block">- ${this.player.escapeHtml(a)}</span>`);
+            if (i < editLines.length) diffHtml.push(`<span class="text-emerald-400 bg-emerald-950/40 block">+ ${this.player.escapeHtml(b)}</span>`);
+          }
+        }
+
+        const badge = document.getElementById('compareMatchBadge');
+        if (badge) {
+          if (diffLines === 0) {
+            badge.textContent = 'Screen buffers match';
+            badge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-emerald-950/80 text-emerald-300 border border-emerald-700/60 font-mono-term';
+          } else {
+            badge.textContent = `${diffLines} line(s) differ`;
+            badge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-amber-950/80 text-amber-300 border border-amber-700/60 font-mono-term';
+          }
+        }
+
+        const diffOut = document.getElementById('cmpDiffOutput');
+        if (diffOut) {
+          diffOut.innerHTML = diffHtml.length ? diffHtml.join('\n') : '<span class="text-slate-500">Both terminal screens are empty at this timestamp.</span>';
         }
       }
 
