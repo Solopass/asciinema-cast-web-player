@@ -2950,7 +2950,14 @@
         this.redoBtn?.addEventListener('click', () => this.redo());
         document.getElementById('editorCompareBtn')?.addEventListener('click', () => this.openCompareModal());
         document.getElementById('editorResetBtn')?.addEventListener('click', () => {
-          this.syncFromPlayer(true);
+          this.pushUndo();
+          this.header = JSON.parse(JSON.stringify(this.originalHeader || { version: 2, width: 80, height: 24 }));
+          this.events = (this.originalEvents || []).map(ev => ({ time: ev.time, type: ev.type, data: ev.data }));
+          this.page = 1;
+          this.markDirty(false);
+          this.renderHeaderInputs();
+          this.renderTable();
+          this.updateStats();
           this.player.showToast('Editor reloaded from Original Input', 'arrows-rotate');
         });
         document.getElementById('editorApplyBtn')?.addEventListener('click', () => this.applyToPlayer());
@@ -3219,7 +3226,7 @@
 
       decodeDataLiteral(str) {
         try {
-          return JSON.parse('"' + str.replace(/(?<!\\)"/g, '\\"') + '"');
+          return JSON.parse('"' + str.replace(/\\.|"/g, m => (m === '"' ? '\\"' : m)) + '"');
         } catch {
           return str;
         }
@@ -3411,15 +3418,24 @@
         const gap = end - start;
         const kept = [];
         let removed = 0;
+        let lastResizeInCut = null;
 
         for (const ev of this.events) {
           if (ev.time >= start && ev.time <= end) {
+            if (ev.type === 'r') lastResizeInCut = ev.data;
             removed++;
           } else if (ev.time > end) {
+            if (lastResizeInCut !== null) {
+              kept.push({ time: Number(Math.max(0, start).toFixed(3)), type: 'r', data: lastResizeInCut });
+              lastResizeInCut = null;
+            }
             kept.push({ time: Number(Math.max(0, ev.time - gap).toFixed(3)), type: ev.type, data: ev.data });
           } else {
             kept.push(ev);
           }
+        }
+        if (lastResizeInCut !== null) {
+          kept.push({ time: Number(Math.max(0, start).toFixed(3)), type: 'r', data: lastResizeInCut });
         }
 
         this.events = kept;
@@ -3447,8 +3463,11 @@
         for (const ev of this.events) {
           if (ev.type !== 'o') continue;
           if (isRegex) {
-            const next = ev.data.replace(rx, () => { hits++; return replaceStr; });
-            ev.data = next;
+            const matches = ev.data.match(rx);
+            if (matches) {
+              hits += matches.length;
+              ev.data = ev.data.replace(rx, replaceStr);
+            }
           } else if (matchCase) {
             if (ev.data.includes(findStr)) {
               const parts = ev.data.split(findStr);
@@ -3458,8 +3477,19 @@
           } else {
             const esc = findStr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
             const ciRx = new RegExp(esc, 'gi');
-            ev.data = ev.data.replace(ciRx, () => { hits++; return replaceStr; });
+            const matches = ev.data.match(ciRx);
+            if (matches) {
+              hits += matches.length;
+              ev.data = ev.data.replace(ciRx, () => replaceStr);
+            }
           }
+        }
+
+        if (hits === 0) {
+          this.undoStack.pop();
+          this.updateUndoRedoButtons();
+          this.player.showToast('No matches found in output', 'magnifying-glass');
+          return;
         }
 
         this.markDirty();
@@ -3616,6 +3646,9 @@
 
       async renderCompareAtRatio(ratio) {
         if (!this.cmpOrigTerm || !this.cmpEditTerm) return;
+        this._cmpSeq = (this._cmpSeq || 0) + 1;
+        const seq = this._cmpSeq;
+
         const pctEl = document.getElementById('cmpProgressPct');
         if (pctEl) pctEl.textContent = `${Math.round(ratio * 100)}%`;
 
@@ -3634,6 +3667,7 @@
           new Promise(r => this.cmpOrigTerm.write('', r)),
           new Promise(r => this.cmpEditTerm.write('', r))
         ]);
+        if (seq !== this._cmpSeq) return;
 
         const origLines = this.readTermLines(this.cmpOrigTerm);
         const editLines = this.readTermLines(this.cmpEditTerm);
