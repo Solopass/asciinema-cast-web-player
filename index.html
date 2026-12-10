@@ -278,8 +278,13 @@
           <!-- TIMELINE & DENSITY HEATMAP CONTAINER -->
           <div class="relative w-full flex flex-col pt-1">
             
-            <!-- Terminal Activity Heatmap Canvas (Background Density) -->
-            <canvas id="heatmapCanvas" class="w-full h-2 rounded-t opacity-70 pointer-events-none mb-0.5" height="8"></canvas>
+            <!-- Heatmap Mode Toggle + Canvas -->
+            <div class="flex items-center justify-between gap-2 mb-0.5">
+              <canvas id="heatmapCanvas" title="Click to toggle Density / Idle Gaps" class="flex-1 h-2 rounded-t opacity-80 cursor-pointer" height="8"></canvas>
+              <button id="heatmapModeToggle" type="button" title="Toggle Timeline Heatmap Mode" class="px-1.5 py-0.5 rounded text-[9px] font-mono-term uppercase tracking-wider bg-slate-900 hover:bg-slate-800 text-cyan-300 border border-slate-700/80 transition shrink-0">
+                Density
+              </button>
+            </div>
             
             <!-- Timeline Scrubber & Marker Pins -->
             <div class="relative w-full flex items-center group">
@@ -423,6 +428,7 @@
             </button>
           </div>
           <span id="editorStatsBadge" class="text-[11px] font-mono-term text-slate-400">0 events • 00:00</span>
+          <span id="editorDriftBadge" class="hidden text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 font-mono-term" title="Playback duration diverges from embedded wall-clock span"></span>
           <span id="editorDirtyBadge" class="hidden text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 font-medium">Modified</span>
         </div>
 
@@ -439,10 +445,29 @@
             <i class="fa-solid fa-play text-[10px]"></i>
             <span>Apply & Preview</span>
           </button>
-          <button id="editorDownloadBtn" class="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-md shadow-cyan-600/20 transition">
-            <i class="fa-solid fa-download text-[11px]"></i>
-            <span>Download .cast</span>
-          </button>
+          <div class="relative flex items-center">
+            <button id="editorDownloadBtn" class="px-3 py-1.5 rounded-l-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-md shadow-cyan-600/20 transition">
+              <i class="fa-solid fa-download text-[11px]"></i>
+              <span>Download .cast</span>
+            </button>
+            <button id="editorDownloadPresetBtn" type="button" title="Export Presets" class="px-2 py-1.5 rounded-r-lg bg-cyan-700 hover:bg-cyan-600 text-white text-xs border-l border-cyan-500/40 transition">
+              <i class="fa-solid fa-caret-down text-[11px]"></i>
+            </button>
+            <div id="editorDownloadMenu" class="hidden absolute right-0 top-full mt-1.5 w-64 rounded-lg bg-slate-900 border border-slate-700 shadow-2xl z-50 py-1 text-xs">
+              <button type="button" data-preset="native" class="ed-export-preset w-full text-left px-3 py-2 hover:bg-slate-800 flex flex-col gap-0.5">
+                <span class="font-semibold text-white">Clean Native v2 (.cast)</span>
+                <span class="text-[10px] text-slate-400">Strips non-native duration, 6-decimal timestamps</span>
+              </button>
+              <button type="button" data-preset="compact" class="ed-export-preset w-full text-left px-3 py-2 hover:bg-slate-800 flex flex-col gap-0.5 border-t border-slate-800">
+                <span class="font-semibold text-amber-300">Compact Demo (.cast)</span>
+                <span class="text-[10px] text-slate-400">Caps idle gaps (2.0s) + strips error blocks</span>
+              </button>
+              <button type="button" data-preset="transcript" class="ed-export-preset w-full text-left px-3 py-2 hover:bg-slate-800 flex flex-col gap-0.5 border-t border-slate-800">
+                <span class="font-semibold text-cyan-300">Plain Transcript (.txt / .md)</span>
+                <span class="text-[10px] text-slate-400">Applies edits and opens transcript exporter</span>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -485,6 +510,22 @@
                   <input type="text" id="edHeaderTerm" placeholder="xterm-256color" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white font-mono-term outline-none focus:border-cyan-500">
                 </div>
               </div>
+              <div>
+                <div class="flex items-center justify-between mb-0.5">
+                  <label class="text-[10px] text-slate-400">Start Timestamp (Unix)</label>
+                  <span id="edHeaderTimestampLocal" class="text-[10px] text-cyan-400/80 font-mono-term truncate max-w-[140px]">Not set</span>
+                </div>
+                <input type="number" id="edHeaderTimestamp" step="1" min="0" placeholder="Unix epoch (sec)" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white font-mono-term outline-none focus:border-cyan-500">
+              </div>
+              <div class="flex items-center gap-1.5 pt-1 border-t border-slate-800/80">
+                <input type="number" id="edShiftClockMinutes" value="0" step="1" class="w-20 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white font-mono-term outline-none focus:border-cyan-500" title="Minutes to shift header & embedded wall-clock timestamps">
+                <span class="text-[10px] text-slate-400">min</span>
+                <button id="edShiftClockBtn" type="button" class="flex-1 py-1 px-2 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 font-medium text-[11px] transition">Shift Clocks</button>
+              </div>
+              <label class="flex items-center gap-1.5 text-[10px] text-slate-400 cursor-pointer pt-0.5">
+                <input type="checkbox" id="edIncludeDuration" class="rounded text-cyan-500">
+                <span>Include non-standard duration field</span>
+              </label>
             </div>
           </div>
 
@@ -531,6 +572,7 @@
                 </div>
               </div>
               <button id="edApplyTimingBtn" class="w-full py-1 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 font-medium text-xs transition">Apply Timing Transform</button>
+              <button id="edRestoreMicrosBtn" type="button" class="w-full py-1 rounded bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700/80 font-medium text-[11px] transition" title="Add 0.000001–0.000999s jitter while enforcing strict monotonicity">Restore Native Microseconds</button>
             </div>
           </div>
 
@@ -554,7 +596,26 @@
                   <input type="number" id="edCutEndInput" value="0" min="0" step="0.1" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white font-mono-term outline-none focus:border-cyan-500">
                 </div>
               </div>
-              <button id="edCutRangeBtn" class="w-full py-1 rounded bg-rose-950/70 hover:bg-rose-900/80 text-rose-300 border border-rose-800/70 font-medium text-xs transition">Remove Range & Close Gap</button>
+              <div class="grid grid-cols-2 gap-1.5">
+                <button id="edCutRangeBtn" class="py-1 px-2 rounded bg-rose-950/70 hover:bg-rose-900/80 text-rose-300 border border-rose-800/70 font-medium text-[11px] transition">Remove Range & Close Gap</button>
+                <button id="edPreviewCutBtn" type="button" class="py-1 px-2 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 font-medium text-[11px] transition">Preview Splice</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Strip Error Blocks -->
+          <div class="space-y-2">
+            <h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+              <i class="fa-solid fa-broom text-rose-400"></i>
+              <span>Strip Error Blocks</span>
+            </h3>
+            <div class="bg-slate-950/70 p-2.5 rounded-lg border border-slate-800 space-y-2 text-xs">
+              <input type="text" id="edErrorPatternInput" value="command not found" placeholder="Error regex..." class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white font-mono-term outline-none focus:border-cyan-500">
+              <div class="grid grid-cols-2 gap-1.5">
+                <button id="edPreviewStripErrorsBtn" type="button" class="py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-medium text-[11px] transition">Preview (Dry Run)</button>
+                <button id="edApplyStripErrorsBtn" type="button" class="py-1 rounded bg-rose-950/70 hover:bg-rose-900/80 text-rose-300 border border-rose-800/70 font-medium text-[11px] transition">Apply Strip</button>
+              </div>
+              <p id="edStripErrorsSummary" class="text-[10px] text-slate-400 font-mono-term">Click Preview to scan command blocks.</p>
             </div>
           </div>
 
@@ -565,9 +626,16 @@
               <span>Find & Replace Output</span>
             </h3>
             <div class="bg-slate-950/70 p-2.5 rounded-lg border border-slate-800 space-y-2 text-xs">
+              <div class="flex flex-wrap gap-1">
+                <button type="button" class="ed-redact-preset px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 text-[10px] font-mono-term transition" data-preset="ipv4">IPv4</button>
+                <button type="button" class="ed-redact-preset px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 text-[10px] font-mono-term transition" data-preset="mac">MAC Addr</button>
+                <button type="button" class="ed-redact-preset px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 text-[10px] font-mono-term transition" data-preset="userhost">user@host</button>
+                <button type="button" class="ed-redact-preset px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 text-[10px] font-mono-term transition" data-preset="email">Emails</button>
+                <button type="button" class="ed-redact-preset px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 text-[10px] font-mono-term transition" data-preset="apikey">API Keys / Tokens</button>
+              </div>
               <input type="text" id="edFindInput" placeholder="Find text or regex..." class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white font-mono-term outline-none focus:border-cyan-500">
               <input type="text" id="edReplaceInput" placeholder="Replace with (e.g. [REDACTED])" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white font-mono-term outline-none focus:border-cyan-500">
-              <div class="flex items-center justify-between text-[11px] text-slate-400">
+              <div class="flex items-center justify-between flex-wrap gap-y-1 text-[11px] text-slate-400">
                 <label class="flex items-center gap-1.5 cursor-pointer">
                   <input type="checkbox" id="edFindRegex" class="rounded text-cyan-500">
                   <span>Regex</span>
@@ -576,6 +644,13 @@
                   <input type="checkbox" id="edFindCase" checked class="rounded text-cyan-500">
                   <span>Match case</span>
                 </label>
+                <label class="flex items-center gap-1.5 cursor-pointer" title="Match across adjacent output (o) chunks">
+                  <input type="checkbox" id="edFindCrossChunk" checked class="rounded text-cyan-500">
+                  <span>Cross-chunk match</span>
+                </label>
+              </div>
+              <div class="flex items-center justify-between text-[10px] font-mono-term text-slate-400">
+                <span id="edFindMatchCount">0 matches</span>
               </div>
               <button id="edReplaceAllBtn" class="w-full py-1 rounded bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 font-medium text-xs transition">Replace All in Output</button>
             </div>
@@ -587,18 +662,28 @@
           <!-- Filter & Add Toolbar -->
           <div class="px-4 py-2.5 border-b border-slate-800 bg-slate-900/30 flex items-center justify-between flex-wrap gap-2 shrink-0">
             <div class="flex items-center gap-2 flex-wrap">
-              <div class="relative">
-                <i class="fa-solid fa-magnifying-glass text-[11px] text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
-                <input type="text" id="edFilterText" placeholder="Filter event data..." class="bg-slate-900 border border-slate-700 rounded-lg pl-7 pr-2.5 py-1 text-xs text-white outline-none focus:border-cyan-500 w-52">
+              <div class="inline-flex rounded-lg bg-slate-950 border border-slate-800 p-0.5 text-xs">
+                <button id="edViewEventsBtn" type="button" class="px-2.5 py-1 rounded-md bg-cyan-600 text-white font-semibold transition">Event Table</button>
+                <button id="edViewBlocksBtn" type="button" class="px-2.5 py-1 rounded-md text-slate-400 hover:text-white font-medium transition">Command Blocks</button>
               </div>
-              <select id="edFilterType" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-slate-200 outline-none cursor-pointer">
-                <option value="all">All Types</option>
-                <option value="o">Output (o)</option>
-                <option value="r">Resize (r)</option>
-                <option value="m">Marker (m)</option>
-                <option value="i">Input (i)</option>
-              </select>
-              <span id="edFilterCount" class="text-[11px] text-slate-400 font-mono-term">0 shown</span>
+              <div id="edEventFiltersGroup" class="flex items-center gap-2 flex-wrap">
+                <div class="relative">
+                  <i class="fa-solid fa-magnifying-glass text-[11px] text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
+                  <input type="text" id="edFilterText" placeholder="Filter event data..." class="bg-slate-900 border border-slate-700 rounded-lg pl-7 pr-2.5 py-1 text-xs text-white outline-none focus:border-cyan-500 w-52">
+                </div>
+                <select id="edFilterType" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-slate-200 outline-none cursor-pointer">
+                  <option value="all">All Types</option>
+                  <option value="o">Output (o)</option>
+                  <option value="r">Resize (r)</option>
+                  <option value="m">Marker (m)</option>
+                  <option value="i">Input (i)</option>
+                </select>
+                <span id="edFilterCount" class="text-[11px] text-slate-400 font-mono-term">0 shown</span>
+              </div>
+              <div id="edBlockFiltersGroup" class="hidden flex items-center gap-2 flex-wrap">
+                <input type="text" id="edPromptRegex" value="(?:┌──\([^\n]*\)\-\[[^\]]*\]\s*(?:\r?\n)?└─[$#]|[$#❯➜%])\s*" placeholder="Prompt regex..." title="Configurable prompt regex for Command Block detection" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-white font-mono-term outline-none focus:border-cyan-500 w-64">
+                <span id="edBlockCount" class="text-[11px] text-slate-400 font-mono-term">0 blocks</span>
+              </div>
             </div>
 
             <div class="flex items-center gap-2">
@@ -614,7 +699,7 @@
           </div>
 
           <!-- Scrollable Event Table -->
-          <div class="flex-1 overflow-auto min-h-0">
+          <div id="editorEventTableContainer" class="flex-1 overflow-auto min-h-0">
             <table class="w-full text-left border-collapse text-xs">
               <thead class="bg-slate-900/90 sticky top-0 z-10 border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
                 <tr>
@@ -631,8 +716,13 @@
             </table>
           </div>
 
+          <!-- Command Blocks View Container -->
+          <div id="editorBlocksContainer" class="hidden flex-1 overflow-auto min-h-0 p-3 space-y-2">
+            <!-- Command blocks rendered by CastEditor -->
+          </div>
+
           <!-- Pagination Footer -->
-          <div class="px-4 py-2 border-t border-slate-800 bg-slate-900/50 flex items-center justify-between text-xs text-slate-400 shrink-0">
+          <div id="editorPaginationFooter" class="px-4 py-2 border-t border-slate-800 bg-slate-900/50 flex items-center justify-between text-xs text-slate-400 shrink-0">
             <span id="editorPageInfo">Page 1 of 1</span>
             <div class="flex items-center gap-1.5">
               <button id="editorPrevPageBtn" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-slate-200 border border-slate-700 text-xs">Prev</button>
@@ -643,6 +733,31 @@
       </div>
     </section>
   </main>
+
+  <!-- VISUAL SPLICE PREVIEW MODAL -->
+  <div id="splicePreviewModal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-slate-800 rounded-xl shadow-2xl max-w-3xl w-full p-5 space-y-3">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div class="flex items-center gap-2">
+          <i class="fa-solid fa-scissors text-cyan-400 text-sm"></i>
+          <h3 class="font-bold text-sm text-white">Visual Splice Preview (Pre/Post Cut)</h3>
+          <span id="splicePreviewStatus" class="text-[11px] font-mono-term px-2 py-0.5 rounded bg-slate-800 text-cyan-300 border border-slate-700">Ready</span>
+        </div>
+        <button id="closeSplicePreviewBtn" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div id="splicePreviewTerm" class="bg-black rounded-lg border border-slate-800 p-2 h-72 overflow-hidden"></div>
+      <div class="flex items-center justify-between pt-2 border-t border-slate-800 text-xs">
+        <span id="splicePreviewInfo" class="text-slate-400 font-mono-term">Replaying 3.0s window straddling splice point at 1x speed</span>
+        <div class="flex items-center gap-2">
+          <button id="replaySplicePreviewBtn" type="button" class="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-semibold flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-rotate-right text-[11px]"></i>
+            <span>Replay 3s Window</span>
+          </button>
+          <button id="dismissSplicePreviewBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- URL LOAD MODAL -->
   <div id="urlModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
@@ -920,6 +1035,20 @@
   <!-- MAIN APPLICATION JAVASCRIPT -->
   <script>
     /**
+     * Shared ANSI / OSC escape stripper and 6-decimal v2 timestamp helper.
+     */
+    function stripAnsi(str) {
+      return String(str || '')
+        .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, '')
+        .replace(/[\u001b\u009b][[()#;?]*(?:[0-9]{1,4}(?:;[0-9]{0,4})*)?[0-9A-ORZcf-nqry=><~]/g, '')
+        .replace(/\x1b[>=]/g, '');
+    }
+
+    function roundTimestamp(t) {
+      return Number(Math.max(0, Number(t) || 0).toFixed(6));
+    }
+
+    /**
      * Web Audio Mechanical Keyboard Sound Synthesizer
      * Generates realistic micro-clicks without any external audio asset dependencies.
      */
@@ -1107,6 +1236,8 @@
         this.totalTimeDisplay = document.getElementById('totalTimeDisplay');
         this.scrubberTooltip = document.getElementById('scrubberTooltip');
         this.heatmapCanvas = document.getElementById('heatmapCanvas');
+        this.heatmapModeToggle = document.getElementById('heatmapModeToggle');
+        this.heatmapMode = 'density';
         this.markersContainer = document.getElementById('markersContainer');
         this.abLoopOverlay = document.getElementById('abLoopOverlay');
 
@@ -1194,6 +1325,19 @@
             e.currentTarget.classList.remove('text-slate-400');
           });
         });
+
+        // Heatmap mode toggle (Density vs Idle Gaps)
+        const toggleHeatmapMode = () => {
+          this.heatmapMode = this.heatmapMode === 'density' ? 'gaps' : 'density';
+          if (this.heatmapModeToggle) {
+            this.heatmapModeToggle.textContent = this.heatmapMode === 'density' ? 'Density' : 'Idle Gaps';
+            this.heatmapModeToggle.classList.toggle('text-cyan-300', this.heatmapMode === 'density');
+            this.heatmapModeToggle.classList.toggle('text-amber-300', this.heatmapMode === 'gaps');
+          }
+          this.renderActivityHeatmap();
+        };
+        this.heatmapModeToggle?.addEventListener('click', toggleHeatmapMode);
+        this.heatmapCanvas?.addEventListener('click', toggleHeatmapMode);
 
         // Timeline scrubber (rAF-throttled to keep large-cast scrubbing responsive)
         this.timeScrubber.addEventListener('input', (e) => {
@@ -1972,9 +2116,7 @@
 
           // Detect common shell prompts and command submissions (\r or \n)
           if (ev.data.includes('\r') || ev.data.includes('\n')) {
-            const clean = promptBuffer
-              .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, '')
-              .replace(/[\u001b\u009b][[()#;?]*(?:[0-9]{1,4}(?:;[0-9]{0,4})*)?[0-9A-ORZcf-nqry=><]/g, '')
+            const clean = stripAnsi(promptBuffer)
               .replace(/\r/g, '')
               .trim();
 
@@ -2062,6 +2204,22 @@
         ctx.clearRect(0, 0, w, h);
 
         if (this.events.length === 0 || this.totalDuration <= 0.001) return;
+
+        if (this.heatmapMode === 'gaps') {
+          const threshold = 1.5;
+          for (let i = 1; i < this.events.length; i++) {
+            const prevT = this.events[i - 1].time;
+            const curT = this.events[i].time;
+            const gap = curT - prevT;
+            if (gap >= threshold) {
+              const x0 = Math.max(0, Math.min(w, (prevT / this.totalDuration) * w));
+              const x1 = Math.max(x0 + 2, Math.min(w, (curT / this.totalDuration) * w));
+              ctx.fillStyle = gap >= 4.0 ? 'rgba(244, 63, 94, 0.85)' : 'rgba(245, 158, 11, 0.78)';
+              ctx.fillRect(x0, 1, x1 - x0, h - 2);
+            }
+          }
+          return;
+        }
 
         const numBins = Math.min(150, Math.floor(w / 4));
         const bins = new Float32Array(numBins);
@@ -2372,7 +2530,7 @@
             }
           } else if (ev.time <= endT) {
             trimmedEvents.push([
-              Number((ev.time - startT).toFixed(3)),
+              roundTimestamp(ev.time - startT),
               ev.type,
               ev.data
             ]);
@@ -2407,8 +2565,7 @@
           version: 2,
           width: trimWidth,
           height: trimHeight,
-          title: `${this.header.title || 'Session'} (Trimmed)`,
-          duration: Number((endT - startT).toFixed(3))
+          title: `${this.header.title || 'Session'} (Trimmed)`
         };
         if (this.header.env) newHeader.env = this.header.env;
         if (this.header.idle_time_limit) newHeader.idle_time_limit = this.header.idle_time_limit;
@@ -2912,8 +3069,12 @@
         this.isDirty = false;
         this.page = 1;
         this.pageSize = 100;
+        this.viewMode = 'events'; // 'events' | 'blocks'
         this.cmpOrigTerm = null;
         this.cmpEditTerm = null;
+        this.spliceTerm = null;
+        this.spliceTimers = [];
+        this.lastSpliceConfig = null;
 
         this.initRefs();
         this.bindEvents();
@@ -2924,14 +3085,22 @@
         this.undoBtn = document.getElementById('editorUndoBtn');
         this.redoBtn = document.getElementById('editorRedoBtn');
         this.statsBadge = document.getElementById('editorStatsBadge');
+        this.driftBadge = document.getElementById('editorDriftBadge');
         this.dirtyBadge = document.getElementById('editorDirtyBadge');
         this.tableBody = document.getElementById('editorEventTableBody');
+        this.tableContainer = document.getElementById('editorEventTableContainer');
+        this.blocksContainer = document.getElementById('editorBlocksContainer');
+        this.paginationFooter = document.getElementById('editorPaginationFooter');
         this.pageInfo = document.getElementById('editorPageInfo');
         this.prevPageBtn = document.getElementById('editorPrevPageBtn');
         this.nextPageBtn = document.getElementById('editorNextPageBtn');
         this.filterText = document.getElementById('edFilterText');
         this.filterType = document.getElementById('edFilterType');
         this.filterCount = document.getElementById('edFilterCount');
+        this.promptRegexInput = document.getElementById('edPromptRegex');
+        this.blockCountBadge = document.getElementById('edBlockCount');
+        this.errorPatternInput = document.getElementById('edErrorPatternInput');
+        this.stripErrorsSummary = document.getElementById('edStripErrorsSummary');
 
         // Header inputs
         this.hTitle = document.getElementById('edHeaderTitle');
@@ -2940,9 +3109,14 @@
         this.hIdle = document.getElementById('edHeaderIdle');
         this.hShell = document.getElementById('edHeaderShell');
         this.hTerm = document.getElementById('edHeaderTerm');
+        this.hTimestamp = document.getElementById('edHeaderTimestamp');
+        this.hTimestampLocal = document.getElementById('edHeaderTimestampLocal');
+        this.includeDurationCheckbox = document.getElementById('edIncludeDuration');
         this.maxIdleInput = document.getElementById('edMaxIdleInput');
         this.gapPreviewText = document.getElementById('edGapPreviewText');
         this.compareModal = document.getElementById('editorCompareModal');
+        this.spliceModal = document.getElementById('splicePreviewModal');
+        this.downloadMenu = document.getElementById('editorDownloadMenu');
       }
 
       bindEvents() {
@@ -2956,12 +3130,29 @@
           this.page = 1;
           this.markDirty(false);
           this.renderHeaderInputs();
-          this.renderTable();
+          this.renderCurrentView();
           this.updateStats();
           this.player.showToast('Editor reloaded from Original Input', 'arrows-rotate');
         });
         document.getElementById('editorApplyBtn')?.addEventListener('click', () => this.applyToPlayer());
-        document.getElementById('editorDownloadBtn')?.addEventListener('click', () => this.downloadCast());
+        document.getElementById('editorDownloadBtn')?.addEventListener('click', () => this.downloadCast('native'));
+        document.getElementById('editorDownloadPresetBtn')?.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.downloadMenu?.classList.toggle('hidden');
+        });
+        document.querySelectorAll('.ed-export-preset').forEach(btn => {
+          btn.addEventListener('click', () => {
+            this.downloadMenu?.classList.add('hidden');
+            this.downloadCast(btn.dataset.preset || 'native');
+          });
+        });
+        document.addEventListener('click', (e) => {
+          if (this.downloadMenu && !this.downloadMenu.classList.contains('hidden')) {
+            if (!e.target.closest('#editorDownloadMenu') && !e.target.closest('#editorDownloadPresetBtn')) {
+              this.downloadMenu.classList.add('hidden');
+            }
+          }
+        });
 
         // Compare Modal events
         document.getElementById('closeCompareModalBtn')?.addEventListener('click', () => this.compareModal?.classList.add('hidden'));
@@ -3016,6 +3207,21 @@
             if (this.header.term) delete this.header.term.type;
           }
         });
+        bindHeaderInput(this.hTimestamp, v => {
+          const n = parseInt(v, 10);
+          if (Number.isFinite(n) && n >= 0) this.header.timestamp = n;
+          else delete this.header.timestamp;
+          this.updateTimestampDisplay();
+        });
+        this.hTimestamp?.addEventListener('input', () => this.updateTimestampDisplay());
+        document.getElementById('edShiftClockBtn')?.addEventListener('click', () => {
+          const mins = parseFloat(document.getElementById('edShiftClockMinutes')?.value);
+          if (!Number.isFinite(mins) || mins === 0) {
+            this.player.showToast('Enter non-zero minutes to shift clocks', 'triangle-exclamation');
+            return;
+          }
+          this.shiftClocks(mins);
+        });
 
         // Bulk tools: Condense Idle Gaps + presets
         document.querySelectorAll('.ed-gap-preset').forEach(btn => {
@@ -3050,6 +3256,7 @@
           }
           this.applyTimingTransform(scale, shift);
         });
+        document.getElementById('edRestoreMicrosBtn')?.addEventListener('click', () => this.restoreNativeMicroseconds());
 
         document.getElementById('edUsePlayerAbBtn')?.addEventListener('click', () => {
           const a = this.player.loopA !== null ? this.player.loopA : 0;
@@ -3067,17 +3274,75 @@
           }
           this.cutRange(start, end);
         });
+        document.getElementById('edPreviewCutBtn')?.addEventListener('click', () => {
+          const start = parseFloat(document.getElementById('edCutStartInput')?.value);
+          const end = parseFloat(document.getElementById('edCutEndInput')?.value);
+          if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
+            this.player.showToast('Cut range end must be greater than start', 'triangle-exclamation');
+            return;
+          }
+          this.openSplicePreview({ kind: 'range', start, end });
+        });
+
+        // Strip Error Blocks
+        document.getElementById('edPreviewStripErrorsBtn')?.addEventListener('click', () => this.previewStripErrorBlocks());
+        document.getElementById('edApplyStripErrorsBtn')?.addEventListener('click', () => this.applyStripErrorBlocks());
+
+        // Splice Preview Modal events
+        document.getElementById('closeSplicePreviewBtn')?.addEventListener('click', () => this.closeSplicePreview());
+        document.getElementById('dismissSplicePreviewBtn')?.addEventListener('click', () => this.closeSplicePreview());
+        document.getElementById('replaySplicePreviewBtn')?.addEventListener('click', () => {
+          if (this.lastSpliceConfig) this.openSplicePreview(this.lastSpliceConfig);
+        });
+
+        // View Toggle: Event Table vs Command Blocks
+        document.getElementById('edViewEventsBtn')?.addEventListener('click', () => this.setViewMode('events'));
+        document.getElementById('edViewBlocksBtn')?.addEventListener('click', () => this.setViewMode('blocks'));
+        this.promptRegexInput?.addEventListener('input', () => {
+          if (this.viewMode === 'blocks') this.renderCommandBlocks();
+        });
+        this.errorPatternInput?.addEventListener('input', () => {
+          if (this.viewMode === 'blocks') this.renderCommandBlocks();
+        });
+
+        // PII / Secrets Redact Presets + Live Dry-Run Match Count
+        const redactPresets = {
+          ipv4: String.raw`\b(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\b`,
+          mac: String.raw`\b(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\b`,
+          userhost: String.raw`\b[a-zA-Z0-9._-]+@[a-zA-Z0-9._-]+\b`,
+          email: String.raw`\b[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}\b`,
+          apikey: String.raw`\b(?:sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{30,}|AKIA[0-9A-Z]{16}|Bearer\s+[A-Za-z0-9._\-]{16,}|(?:api[_-]?key|token|secret)\s*[:=]\s*['"]?[A-Za-z0-9._\-]{12,}['"]?)\b`
+        };
+        document.querySelectorAll('.ed-redact-preset').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const rxStr = redactPresets[btn.dataset.preset];
+            if (!rxStr) return;
+            const findEl = document.getElementById('edFindInput');
+            const repEl = document.getElementById('edReplaceInput');
+            const rxEl = document.getElementById('edFindRegex');
+            if (findEl) findEl.value = rxStr;
+            if (repEl && !repEl.value) repEl.value = '[REDACTED]';
+            if (rxEl) rxEl.checked = true;
+            this.updateFindMatchCount();
+          });
+        });
+        ['edFindInput', 'edFindRegex', 'edFindCase', 'edFindCrossChunk'].forEach(id => {
+          const el = document.getElementById(id);
+          el?.addEventListener('input', () => this.updateFindMatchCount());
+          el?.addEventListener('change', () => this.updateFindMatchCount());
+        });
 
         document.getElementById('edReplaceAllBtn')?.addEventListener('click', () => {
           const findStr = document.getElementById('edFindInput')?.value || '';
           const replaceStr = document.getElementById('edReplaceInput')?.value || '';
           const isRegex = !!document.getElementById('edFindRegex')?.checked;
           const matchCase = !!document.getElementById('edFindCase')?.checked;
+          const crossChunk = !!document.getElementById('edFindCrossChunk')?.checked;
           if (!findStr) {
             this.player.showToast('Enter text or pattern to find', 'triangle-exclamation');
             return;
           }
-          this.replaceAllInOutput(findStr, replaceStr, isRegex, matchCase);
+          this.replaceAllInOutput(findStr, replaceStr, isRegex, matchCase, crossChunk);
         });
 
         // Filter & pagination
@@ -3124,7 +3389,7 @@
         this.events = prev.events;
         this.markDirty();
         this.renderHeaderInputs();
-        this.renderTable();
+        this.renderCurrentView();
         this.updateStats();
         this.updateUndoRedoButtons();
       }
@@ -3137,7 +3402,7 @@
         this.events = next.events;
         this.markDirty();
         this.renderHeaderInputs();
-        this.renderTable();
+        this.renderCurrentView();
         this.updateStats();
         this.updateUndoRedoButtons();
       }
@@ -3168,9 +3433,45 @@
         this.page = 1;
         this.markDirty(false);
         this.renderHeaderInputs();
-        this.renderTable();
+        this.renderCurrentView();
         this.updateStats();
         this.updateUndoRedoButtons();
+      }
+
+      renderCurrentView() {
+        if (this.viewMode === 'blocks') {
+          this.renderCommandBlocks();
+        } else {
+          this.renderTable();
+        }
+        this.updateFindMatchCount();
+      }
+
+      setViewMode(mode) {
+        this.viewMode = mode === 'blocks' ? 'blocks' : 'events';
+        const evBtn = document.getElementById('edViewEventsBtn');
+        const blBtn = document.getElementById('edViewBlocksBtn');
+        const evFilters = document.getElementById('edEventFiltersGroup');
+        const blFilters = document.getElementById('edBlockFiltersGroup');
+        const isBlocks = this.viewMode === 'blocks';
+
+        evBtn?.classList.toggle('bg-cyan-600', !isBlocks);
+        evBtn?.classList.toggle('text-white', !isBlocks);
+        evBtn?.classList.toggle('font-semibold', !isBlocks);
+        evBtn?.classList.toggle('text-slate-400', isBlocks);
+
+        blBtn?.classList.toggle('bg-cyan-600', isBlocks);
+        blBtn?.classList.toggle('text-white', isBlocks);
+        blBtn?.classList.toggle('font-semibold', isBlocks);
+        blBtn?.classList.toggle('text-slate-400', !isBlocks);
+
+        evFilters?.classList.toggle('hidden', isBlocks);
+        blFilters?.classList.toggle('hidden', !isBlocks);
+        this.tableContainer?.classList.toggle('hidden', isBlocks);
+        this.paginationFooter?.classList.toggle('hidden', isBlocks);
+        this.blocksContainer?.classList.toggle('hidden', !isBlocks);
+
+        this.renderCurrentView();
       }
 
       renderHeaderInputs() {
@@ -3180,6 +3481,19 @@
         if (this.hIdle) this.hIdle.value = this.header.idle_time_limit || '';
         if (this.hShell) this.hShell.value = this.header.env?.SHELL || '';
         if (this.hTerm) this.hTerm.value = this.header.term?.type || this.header.env?.TERM || '';
+        if (this.hTimestamp) this.hTimestamp.value = Number.isFinite(Number(this.header.timestamp)) ? this.header.timestamp : '';
+        this.updateTimestampDisplay();
+      }
+
+      updateTimestampDisplay() {
+        if (!this.hTimestampLocal) return;
+        const raw = this.hTimestamp ? this.hTimestamp.value : this.header.timestamp;
+        const ts = parseInt(raw, 10);
+        if (Number.isFinite(ts) && ts > 0) {
+          this.hTimestampLocal.textContent = new Date(ts * 1000).toLocaleString();
+        } else {
+          this.hTimestampLocal.textContent = 'Not set';
+        }
       }
 
       getDuration() {
@@ -3191,7 +3505,149 @@
         if (this.statsBadge) {
           this.statsBadge.textContent = `${this.events.length} events • ${this.player.formatTime(this.getDuration())}`;
         }
+        this.updateClockDriftBadge();
         this.updateGapPreview();
+      }
+
+      extractEmbeddedWallTimes() {
+        const times = [];
+        const rx = /(\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)|\bat\s+(\d{1,2}:\d{2}(?::\d{2})?)\b/g;
+        const baseDate = Number.isFinite(Number(this.header.timestamp))
+          ? new Date(Number(this.header.timestamp) * 1000)
+          : new Date();
+        const ymd = `${baseDate.getFullYear()}-${String(baseDate.getMonth() + 1).padStart(2, '0')}-${String(baseDate.getDate()).padStart(2, '0')}`;
+
+        for (const ev of this.events) {
+          if (ev.type !== 'o') continue;
+          const clean = stripAnsi(ev.data);
+          let m;
+          rx.lastIndex = 0;
+          while ((m = rx.exec(clean)) !== null) {
+            const isoOrDateTime = m[1];
+            const atTime = m[2];
+            const parsed = isoOrDateTime
+              ? Date.parse(isoOrDateTime.includes('T') ? isoOrDateTime : isoOrDateTime.replace(' ', 'T'))
+              : Date.parse(`${ymd}T${atTime.length === 5 ? atTime + ':00' : atTime}`);
+            if (Number.isFinite(parsed)) times.push(parsed / 1000);
+          }
+        }
+        return times;
+      }
+
+      updateClockDriftBadge() {
+        if (!this.driftBadge) return;
+        const wallTimes = this.extractEmbeddedWallTimes();
+        const playbackDur = this.getDuration();
+        let show = false;
+        let msg = '';
+
+        if (wallTimes.length >= 2) {
+          const wallSpan = Math.max(0, Math.max(...wallTimes) - Math.min(...wallTimes));
+          if (wallSpan > 5 && Math.abs(playbackDur - wallSpan) > Math.max(5, wallSpan * 0.15)) {
+            show = true;
+            msg = `Clock Drift: ${this.player.formatTime(playbackDur)} play vs ${this.player.formatTime(wallSpan)} wall`;
+          }
+        } else if (this.originalEvents.length > 0) {
+          const origDur = Math.max(0, this.originalEvents[this.originalEvents.length - 1].time);
+          if (origDur > 5 && Math.abs(playbackDur - origDur) > Math.max(5, origDur * 0.25)) {
+            show = true;
+            msg = `Timing Δ: ${this.player.formatTime(playbackDur)} vs ${this.player.formatTime(origDur)} orig`;
+          }
+        }
+
+        this.driftBadge.classList.toggle('hidden', !show);
+        if (show) this.driftBadge.textContent = msg;
+      }
+
+      shiftClocks(minutes) {
+        this.pushUndo();
+        const deltaMs = minutes * 60 * 1000;
+        let headerShifted = false;
+        if (Number.isFinite(Number(this.header.timestamp)) && Number(this.header.timestamp) > 0) {
+          this.header.timestamp = Math.max(0, Math.round(Number(this.header.timestamp) + minutes * 60));
+          headerShifted = true;
+        }
+
+        const shiftFormattedDate = (d, hasSeconds, sep, suffix = '') => {
+          const nd = new Date(d.getTime() + deltaMs);
+          const Y = nd.getFullYear();
+          const M = String(nd.getMonth() + 1).padStart(2, '0');
+          const D = String(nd.getDate()).padStart(2, '0');
+          const h = String(nd.getHours()).padStart(2, '0');
+          const m = String(nd.getMinutes()).padStart(2, '0');
+          const s = hasSeconds ? `:${String(nd.getSeconds()).padStart(2, '0')}` : '';
+          return `${Y}-${M}-${D}${sep}${h}:${m}${s}${suffix}`;
+        };
+
+        let embeddedHits = 0;
+        const isoOrDateRx = /\b(\d{4}-\d{2}-\d{2})([T ])(\d{2}:\d{2}(?::\d{2})?)(\.\d+)?(Z|[+-]\d{2}:?\d{2})?\b/g;
+        const atTimeRx = /\bat\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\b/g;
+
+        for (const ev of this.events) {
+          if (ev.type !== 'o') continue;
+          let txt = ev.data;
+          txt = txt.replace(isoOrDateRx, (full, datePart, sep, timePart, frac = '', tz = '') => {
+            const hasSec = timePart.length === 8;
+            if (tz === 'Z') {
+              const parsed = Date.parse(`${datePart}T${timePart}${frac || ''}Z`);
+              if (!Number.isFinite(parsed)) return full;
+              const nd = new Date(parsed + deltaMs);
+              embeddedHits++;
+              return nd.toISOString().replace(/\.\d{3}Z$/, frac ? `${frac}Z` : (hasSec ? 'Z' : 'Z'));
+            }
+            const parsed = Date.parse(`${datePart}T${timePart}`);
+            if (!Number.isFinite(parsed)) return full;
+            embeddedHits++;
+            return shiftFormattedDate(new Date(parsed), hasSec, sep, `${frac}${tz}`);
+          });
+
+          txt = txt.replace(atTimeRx, (full, hh, mm, ss) => {
+            const base = new Date(2000, 0, 1, parseInt(hh, 10), parseInt(mm, 10), ss ? parseInt(ss, 10) : 0);
+            const nd = new Date(base.getTime() + deltaMs);
+            embeddedHits++;
+            const nh = String(nd.getHours()).padStart(2, '0');
+            const nm = String(nd.getMinutes()).padStart(2, '0');
+            const ns = ss !== undefined ? `:${String(nd.getSeconds()).padStart(2, '0')}` : '';
+            return `at ${nh}:${nm}${ns}`;
+          });
+
+          ev.data = txt;
+        }
+
+        if (!headerShifted && embeddedHits === 0) {
+          this.undoStack.pop();
+          this.updateUndoRedoButtons();
+          this.player.showToast('No header timestamp or embedded wall-clock times found to shift', 'triangle-exclamation');
+          return;
+        }
+
+        this.markDirty();
+        this.renderHeaderInputs();
+        this.renderCurrentView();
+        this.updateStats();
+        this.player.showToast(`Shifted clocks by ${minutes > 0 ? '+' : ''}${minutes}m (${embeddedHits} embedded)`, 'clock');
+      }
+
+      restoreNativeMicroseconds() {
+        if (this.events.length === 0) {
+          this.player.showToast('No events to adjust', 'triangle-exclamation');
+          return;
+        }
+        this.pushUndo();
+        let prev = -0.000001;
+        for (let i = 0; i < this.events.length; i++) {
+          const jitter = (Math.floor(Math.random() * 999) + 1) / 1_000_000;
+          let nextT = roundTimestamp(this.events[i].time + jitter);
+          if (nextT <= prev) {
+            nextT = roundTimestamp(prev + 0.000001 + (Math.floor(Math.random() * 99) / 1_000_000));
+          }
+          this.events[i].time = nextT;
+          prev = nextT;
+        }
+        this.markDirty();
+        this.renderCurrentView();
+        this.updateStats();
+        this.player.showToast('Restored 6-decimal microsecond jitter with strict monotonicity', 'wave-square');
       }
 
       analyzeGaps(maxGap) {
@@ -3289,7 +3745,7 @@
           tr.innerHTML = `
             <td class="py-1.5 px-3 text-slate-500 text-[11px]">${evIdx + 1}</td>
             <td class="py-1.5 px-2">
-              <input type="number" step="0.001" min="0" value="${Number(ev.time.toFixed(3))}" class="ed-time-input w-24 bg-slate-950 border border-slate-800 focus:border-cyan-500 rounded px-1.5 py-0.5 text-xs text-cyan-300 outline-none">
+              <input type="number" step="0.000001" min="0" value="${roundTimestamp(ev.time)}" class="ed-time-input w-24 bg-slate-950 border border-slate-800 focus:border-cyan-500 rounded px-1.5 py-0.5 text-xs text-cyan-300 outline-none">
             </td>
             <td class="py-1.5 px-2">
               <select class="ed-type-select text-[11px] font-semibold px-1.5 py-0.5 rounded border outline-none cursor-pointer ${badgeCls}">
@@ -3315,15 +3771,15 @@
           tr.querySelector('.ed-time-input').addEventListener('change', (e) => {
             const val = parseFloat(e.target.value);
             if (!Number.isFinite(val) || val < 0) {
-              e.target.value = Number(ev.time.toFixed(3));
+              e.target.value = roundTimestamp(ev.time);
               return;
             }
             this.pushUndo();
-            this.events[evIdx].time = val;
+            this.events[evIdx].time = roundTimestamp(val);
             this.events.sort((a, b) => a.time - b.time);
             this.markDirty();
             this.updateStats();
-            this.renderTable();
+            this.renderCurrentView();
           });
 
           tr.querySelector('.ed-type-select').addEventListener('change', (e) => {
@@ -3380,23 +3836,29 @@
         this.player.showToast(`Inserted '${type}' event at ${time.toFixed(2)}s`, 'plus');
       }
 
-      compressIdleGaps(maxGap) {
-        if (this.events.length < 2) return;
-        this.pushUndo();
+      _compressIdleGapsInList(events, maxGap) {
+        if (events.length < 2) return 0;
         let shift = 0;
-        let prevOrig = this.events[0].time;
+        let prevOrig = events[0].time;
         let compressedCount = 0;
 
-        for (let i = 1; i < this.events.length; i++) {
-          const orig = this.events[i].time;
+        for (let i = 1; i < events.length; i++) {
+          const orig = events[i].time;
           const gap = orig - prevOrig;
           if (gap > maxGap) {
             shift += (gap - maxGap);
             compressedCount++;
           }
           prevOrig = orig;
-          this.events[i].time = Number(Math.max(0, orig - shift).toFixed(3));
+          events[i].time = roundTimestamp(orig - shift);
         }
+        return compressedCount;
+      }
+
+      compressIdleGaps(maxGap) {
+        if (this.events.length < 2) return;
+        this.pushUndo();
+        const compressedCount = this._compressIdleGapsInList(this.events, maxGap);
 
         if (compressedCount === 0) {
           this.undoStack.pop();
@@ -3407,7 +3869,7 @@
 
         this.markDirty();
         this.updateStats();
-        this.renderTable();
+        this.renderCurrentView();
         this.player.showToast(`Compressed ${compressedCount} idle gap(s) > ${maxGap}s`, 'compress');
       }
 
@@ -3415,114 +3877,580 @@
         this.pushUndo();
         for (let i = 0; i < this.events.length; i++) {
           const nextT = (this.events[i].time / scale) + shift;
-          this.events[i].time = Number(Math.max(0, nextT).toFixed(3));
+          this.events[i].time = roundTimestamp(nextT);
         }
         this.events.sort((a, b) => a.time - b.time);
         this.markDirty();
         this.updateStats();
-        this.renderTable();
+        this.renderCurrentView();
         this.player.showToast(`Applied ${scale}x speed & ${shift >= 0 ? '+' : ''}${shift}s offset`, 'gauge-high');
       }
 
-      cutRange(start, end) {
-        this.pushUndo();
+      _cutTimeRangeInList(events, start, end) {
         const gap = end - start;
         const kept = [];
         let removed = 0;
         let lastResizeInCut = null;
 
-        for (const ev of this.events) {
+        for (const ev of events) {
           if (ev.time >= start && ev.time <= end) {
             if (ev.type === 'r') lastResizeInCut = ev.data;
             removed++;
           } else if (ev.time > end) {
             if (lastResizeInCut !== null) {
-              kept.push({ time: Number(Math.max(0, start).toFixed(3)), type: 'r', data: lastResizeInCut });
+              kept.push({ time: roundTimestamp(start), type: 'r', data: lastResizeInCut });
               lastResizeInCut = null;
             }
-            kept.push({ time: Number(Math.max(0, ev.time - gap).toFixed(3)), type: ev.type, data: ev.data });
+            kept.push({ time: roundTimestamp(ev.time - gap), type: ev.type, data: ev.data });
           } else {
-            kept.push(ev);
+            kept.push({ time: ev.time, type: ev.type, data: ev.data });
           }
         }
         if (lastResizeInCut !== null) {
-          kept.push({ time: Number(Math.max(0, start).toFixed(3)), type: 'r', data: lastResizeInCut });
+          kept.push({ time: roundTimestamp(start), type: 'r', data: lastResizeInCut });
         }
-
-        this.events = kept;
-        this.markDirty();
-        this.updateStats();
-        this.renderTable();
-        this.player.showToast(`Removed ${removed} event(s) and closed ${gap.toFixed(2)}s gap`, 'scissors');
+        return { events: kept, removed, gap };
       }
 
-      replaceAllInOutput(findStr, replaceStr, isRegex, matchCase) {
-        this.pushUndo();
-        let hits = 0;
-        let rx = null;
-        if (isRegex) {
-          try {
-            rx = new RegExp(findStr, matchCase ? 'g' : 'gi');
-          } catch (err) {
-            this.undoStack.pop();
-            this.updateUndoRedoButtons();
-            this.player.showToast(`Invalid regex: ${err.message}`, 'triangle-exclamation');
-            return;
-          }
-        }
+      _consumeTrailingModeToggles(str) {
+        // Strip leading terminal mode-toggle / erase-line escapes left at prompt boundary
+        return String(str || '').replace(/^(?:\x1b\[\?1[hl]|\x1b[=>]|\x1b\[\?2004[hl]|\x1b\[K|\r?\n)+/, '');
+      }
 
-        for (const ev of this.events) {
-          if (ev.type !== 'o') continue;
-          if (isRegex) {
-            const matches = ev.data.match(rx);
-            if (matches) {
-              hits += matches.length;
-              ev.data = ev.data.replace(rx, replaceStr);
+      _spliceIndexRangeInList(events, startIdx, endIdx) {
+        if (startIdx < 0 || endIdx < startIdx || endIdx >= events.length) return null;
+        const startT = events[startIdx].time;
+        const endT = events[endIdx].time;
+        const nextT = endIdx + 1 < events.length ? events[endIdx + 1].time : endT;
+        const gap = Math.max(0, nextT - startT);
+        const kept = [];
+        let lastResizeInCut = null;
+
+        for (let i = 0; i < events.length; i++) {
+          const ev = events[i];
+          if (i >= startIdx && i <= endIdx) {
+            if (ev.type === 'r') lastResizeInCut = ev.data;
+            continue;
+          }
+          if (i > endIdx) {
+            if (lastResizeInCut !== null) {
+              kept.push({ time: roundTimestamp(startT), type: 'r', data: lastResizeInCut });
+              lastResizeInCut = null;
             }
-          } else if (matchCase) {
-            if (ev.data.includes(findStr)) {
-              const parts = ev.data.split(findStr);
-              hits += parts.length - 1;
-              ev.data = parts.join(replaceStr);
+            let data = ev.data;
+            if (i === endIdx + 1 && ev.type === 'o') {
+              data = this._consumeTrailingModeToggles(data);
+              if (!data) continue;
             }
+            kept.push({ time: roundTimestamp(ev.time - gap), type: ev.type, data });
           } else {
-            const esc = findStr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-            const ciRx = new RegExp(esc, 'gi');
-            const matches = ev.data.match(ciRx);
-            if (matches) {
-              hits += matches.length;
-              ev.data = ev.data.replace(ciRx, () => replaceStr);
+            kept.push({ time: ev.time, type: ev.type, data: ev.data });
+          }
+        }
+        if (lastResizeInCut !== null) {
+          kept.push({ time: roundTimestamp(startT), type: 'r', data: lastResizeInCut });
+        }
+        return { events: kept, removed: endIdx - startIdx + 1, gap, spliceTime: startT };
+      }
+
+      cutRange(start, end) {
+        this.pushUndo();
+        const res = this._cutTimeRangeInList(this.events, start, end);
+        this.events = res.events;
+        this.markDirty();
+        this.updateStats();
+        this.renderCurrentView();
+        this.player.showToast(`Removed ${res.removed} event(s) and closed ${res.gap.toFixed(2)}s gap`, 'scissors');
+      }
+
+      parseCommandBlocks(events = this.events, promptPatternStr = null, errorPatternStr = null) {
+        const defaultPrompt = String.raw`(?:┌──\([^\n]*\)\-\[[^\]]*\]\s*(?:\r?\n)?└─[$#]|[$#❯➜%])\s*`;
+        let promptRx;
+        try {
+          promptRx = new RegExp((promptPatternStr ?? this.promptRegexInput?.value) || defaultPrompt);
+        } catch {
+          promptRx = new RegExp(defaultPrompt);
+        }
+
+        const errStr = (errorPatternStr ?? this.errorPatternInput?.value) || 'command not found';
+        let errorRx = null;
+        if (errStr.trim()) {
+          try {
+            errorRx = new RegExp(errStr, 'i');
+          } catch {
+            errorRx = null;
+          }
+        }
+
+        const blocks = [];
+        let buf = '';
+        let pendingPromptStartIdx = null;
+        let currentBlock = null;
+        let blockId = 1;
+
+        for (let i = 0; i < events.length; i++) {
+          const ev = events[i];
+          if (ev.type !== 'o') {
+            if (currentBlock && pendingPromptStartIdx === null) currentBlock.endIdx = i;
+            continue;
+          }
+
+          const clean = stripAnsi(ev.data);
+          buf += clean;
+          if (buf.length > 4096) buf = buf.slice(-2048);
+
+          // Track the event index where the next prompt line first appears
+          if (pendingPromptStartIdx === null) {
+            const linesNow = buf.replace(/\r/g, '').split('\n');
+            const curLine = linesNow[linesNow.length - 1] || '';
+            if (promptRx.test(curLine)) {
+              pendingPromptStartIdx = i;
+            }
+          }
+
+          if ((ev.data.includes('\r') || ev.data.includes('\n')) && buf.trim()) {
+            const lines = buf.replace(/\r/g, '').split('\n');
+            const lastNonEmpty = [...lines].reverse().find(l => l.trim().length > 0) || '';
+            const m = promptRx.exec(lastNonEmpty);
+            if (m) {
+              const afterPrompt = lastNonEmpty.slice(m.index + m[0].length).trim();
+              const blkStart = pendingPromptStartIdx !== null ? pendingPromptStartIdx : i;
+              if (afterPrompt.length > 0) {
+                if (currentBlock) {
+                  currentBlock.endIdx = Math.max(currentBlock.startIdx, blkStart - 1);
+                  currentBlock.endTime = events[currentBlock.endIdx].time;
+                  currentBlock.duration = Math.max(0, currentBlock.endTime - currentBlock.startTime);
+                  blocks.push(currentBlock);
+                }
+                currentBlock = {
+                  id: blockId++,
+                  startIdx: blkStart,
+                  endIdx: i,
+                  startTime: events[blkStart].time,
+                  endTime: ev.time,
+                  duration: Math.max(0, ev.time - events[blkStart].time),
+                  command: afterPrompt.slice(0, 80),
+                  hasError: false,
+                  textAccum: ''
+                };
+              }
+            }
+            buf = '';
+            pendingPromptStartIdx = null;
+          }
+
+          if (currentBlock && pendingPromptStartIdx === null) {
+            currentBlock.endIdx = i;
+            currentBlock.endTime = ev.time;
+            currentBlock.duration = Math.max(0, currentBlock.endTime - currentBlock.startTime);
+            currentBlock.textAccum += clean;
+            if (errorRx && errorRx.test(currentBlock.textAccum)) {
+              currentBlock.hasError = true;
             }
           }
         }
 
-        if (hits === 0) {
+        if (currentBlock) {
+          currentBlock.endIdx = events.length - 1;
+          currentBlock.endTime = events[currentBlock.endIdx].time;
+          currentBlock.duration = Math.max(0, currentBlock.endTime - currentBlock.startTime);
+          blocks.push(currentBlock);
+        }
+
+        return blocks;
+      }
+
+      renderCommandBlocks() {
+        if (!this.blocksContainer) return;
+        const blocks = this.parseCommandBlocks();
+        if (this.blockCountBadge) this.blockCountBadge.textContent = `${blocks.length} block(s)`;
+        this.blocksContainer.innerHTML = '';
+
+        if (blocks.length === 0) {
+          this.blocksContainer.innerHTML = `
+            <div class="py-12 text-center text-slate-500 text-xs">
+              <i class="fa-solid fa-terminal text-2xl mb-2 text-slate-600 block"></i>
+              No command blocks detected with the current prompt regex.
+            </div>`;
+          return;
+        }
+
+        const frag = document.createDocumentFragment();
+        blocks.forEach((b) => {
+          const card = document.createElement('div');
+          card.className = `p-3 rounded-lg border ${b.hasError ? 'bg-rose-950/20 border-rose-800/60' : 'bg-slate-950/70 border-slate-800'} flex items-center justify-between gap-3 text-xs`;
+          card.innerHTML = `
+            <div class="min-w-0 flex-1 space-y-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-[10px] font-mono-term px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">#${b.id}</span>
+                <span class="font-mono-term font-semibold text-cyan-300 truncate">$ ${this.player.escapeHtml(b.command)}</span>
+                ${b.hasError ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 font-semibold">ERROR</span>' : ''}
+              </div>
+              <div class="text-[11px] font-mono-term text-slate-400">
+                ${this.player.formatTime(b.startTime)} → ${this.player.formatTime(b.endTime)} (${b.duration.toFixed(2)}s) • ${b.endIdx - b.startIdx + 1} events [${b.startIdx + 1}..${b.endIdx + 1}]
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" class="ed-blk-jump px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px]" title="Jump / Preview in Player">Jump</button>
+              <button type="button" class="ed-blk-trim px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 text-[11px]" title="Cap idle gaps within this block">Trim Idle</button>
+              <button type="button" class="ed-blk-splice px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 text-[11px]" title="Preview Splice if deleted">Preview Splice</button>
+              <button type="button" class="ed-blk-del px-2 py-1 rounded bg-rose-950/70 hover:bg-rose-900/80 text-rose-300 border border-rose-800/70 text-[11px]" title="Delete Command Block & Close Gap">Delete</button>
+            </div>
+          `;
+
+          card.querySelector('.ed-blk-jump').addEventListener('click', () => {
+            this.applyToPlayer(false);
+            this.player.setMode('player');
+            this.player.seek(b.startTime);
+          });
+          card.querySelector('.ed-blk-trim').addEventListener('click', () => this.trimBlockIdle(b));
+          card.querySelector('.ed-blk-splice').addEventListener('click', () => this.openSplicePreview({ kind: 'block', block: b }));
+          card.querySelector('.ed-blk-del').addEventListener('click', () => this.deleteCommandBlock(b));
+
+          frag.appendChild(card);
+        });
+        this.blocksContainer.appendChild(frag);
+      }
+
+      trimBlockIdle(block) {
+        const maxGap = parseFloat(this.maxIdleInput?.value) || 1.0;
+        if (block.endIdx <= block.startIdx) {
+          this.player.showToast('Block has no internal gaps to trim', 'compress');
+          return;
+        }
+        this.pushUndo();
+        let shift = 0;
+        let prevOrig = this.events[block.startIdx].time;
+        let trimmed = 0;
+
+        for (let i = block.startIdx + 1; i <= block.endIdx; i++) {
+          const orig = this.events[i].time;
+          const gap = orig - prevOrig;
+          if (gap > maxGap) {
+            shift += (gap - maxGap);
+            trimmed++;
+          }
+          prevOrig = orig;
+          this.events[i].time = roundTimestamp(orig - shift);
+        }
+        if (trimmed === 0) {
           this.undoStack.pop();
           this.updateUndoRedoButtons();
+          this.player.showToast(`No gaps > ${maxGap}s in block #${block.id}`, 'compress');
+          return;
+        }
+        for (let i = block.endIdx + 1; i < this.events.length; i++) {
+          this.events[i].time = roundTimestamp(this.events[i].time - shift);
+        }
+        this.markDirty();
+        this.updateStats();
+        this.renderCurrentView();
+        this.player.showToast(`Trimmed ${trimmed} idle gap(s) in block #${block.id} (-${shift.toFixed(2)}s)`, 'compress');
+      }
+
+      deleteCommandBlock(block) {
+        if (!block || block.startIdx < 0 || block.endIdx >= this.events.length) {
+          this.player.showToast('Aborting: invalid command block boundaries', 'triangle-exclamation');
+          return;
+        }
+        this.pushUndo();
+        const res = this._spliceIndexRangeInList(this.events, block.startIdx, block.endIdx);
+        if (!res) {
+          this.undoStack.pop();
+          this.updateUndoRedoButtons();
+          this.player.showToast('Aborting: could not resolve block boundaries', 'triangle-exclamation');
+          return;
+        }
+        this.events = res.events;
+        this.markDirty();
+        this.updateStats();
+        this.renderCurrentView();
+        this.player.showToast(`Deleted block #${block.id} (${res.removed} events, -${res.gap.toFixed(2)}s)`, 'scissors');
+      }
+
+      previewStripErrorBlocks() {
+        const blocks = this.parseCommandBlocks();
+        const matching = blocks.filter(b => b.hasError);
+        const totalEv = matching.reduce((acc, b) => acc + (b.endIdx - b.startIdx + 1), 0);
+        const totalSec = matching.reduce((acc, b) => acc + b.duration, 0);
+        if (this.stripErrorsSummary) {
+          this.stripErrorsSummary.textContent = matching.length === 0
+            ? 'Dry Run: 0 matching error blocks found.'
+            : `Dry Run: ${matching.length} block(s), ${totalEv} event(s), ~${totalSec.toFixed(2)}s will be removed.`;
+        }
+        return matching;
+      }
+
+      applyStripErrorBlocks() {
+        const matching = this.previewStripErrorBlocks();
+        if (matching.length === 0) {
+          this.player.showToast('No matching error blocks to strip', 'broom');
+          return;
+        }
+        this.pushUndo();
+        let removedEvents = 0;
+        let removedSec = 0;
+        let working = this.events.map(e => ({ time: e.time, type: e.type, data: e.data }));
+        for (let i = matching.length - 1; i >= 0; i--) {
+          const b = matching[i];
+          const res = this._spliceIndexRangeInList(working, b.startIdx, b.endIdx);
+          if (res) {
+            working = res.events;
+            removedEvents += res.removed;
+            removedSec += res.gap;
+          }
+        }
+        this.events = working;
+        this.markDirty();
+        this.updateStats();
+        this.renderCurrentView();
+        this.previewStripErrorBlocks();
+        this.player.showToast(`Stripped ${matching.length} error block(s) (${removedEvents} events, -${removedSec.toFixed(2)}s)`, 'broom');
+      }
+
+      closeSplicePreview() {
+        this.spliceTimers.forEach(id => clearTimeout(id));
+        this.spliceTimers = [];
+        this.spliceModal?.classList.add('hidden');
+      }
+
+      openSplicePreview(config) {
+        this.lastSpliceConfig = config;
+        this.spliceTimers.forEach(id => clearTimeout(id));
+        this.spliceTimers = [];
+
+        let res;
+        let spliceTime = 0;
+        if (config.kind === 'block') {
+          res = this._spliceIndexRangeInList(this.events, config.block.startIdx, config.block.endIdx);
+          spliceTime = config.block.startTime;
+        } else {
+          res = this._cutTimeRangeInList(this.events, config.start, config.end);
+          spliceTime = config.start;
+        }
+        if (!res) {
+          this.player.showToast('Unable to build splice preview', 'triangle-exclamation');
+          return;
+        }
+
+        this.spliceModal?.classList.remove('hidden');
+        const statusEl = document.getElementById('splicePreviewStatus');
+        const infoEl = document.getElementById('splicePreviewInfo');
+        const container = document.getElementById('splicePreviewTerm');
+        if (!container) return;
+
+        const cols = parseInt(this.header.term?.cols || this.header.width || 80, 10);
+        const rows = parseInt(this.header.term?.rows || this.header.height || 24, 10);
+        if (!this.spliceTerm) {
+          const TermClass = window.Terminal.Terminal || window.Terminal;
+          this.spliceTerm = new TermClass({
+            cols,
+            rows,
+            fontFamily: 'Fira Code, JetBrains Mono, monospace',
+            fontSize: 12,
+            theme: { background: '#000000', foreground: '#e2e8f0' }
+          });
+          this.spliceTerm.open(container);
+        } else {
+          this.spliceTerm.resize(cols, rows);
+          this.spliceTerm.reset();
+        }
+
+        const winStart = Math.max(0, spliceTime - 1.5);
+        const winEnd = spliceTime + 1.5;
+        if (infoEl) infoEl.textContent = `Window ${winStart.toFixed(2)}s → ${winEnd.toFixed(2)}s (splice at ${spliceTime.toFixed(2)}s, -${res.gap.toFixed(2)}s cut)`;
+        if (statusEl) statusEl.textContent = 'Pre-cut';
+
+        let preBatch = '';
+        const windowEvents = [];
+        for (const ev of res.events) {
+          if (ev.time < winStart) {
+            if (ev.type === 'o') preBatch += ev.data;
+          } else if (ev.time <= winEnd) {
+            windowEvents.push(ev);
+          }
+        }
+        if (preBatch) this.spliceTerm.write(preBatch);
+
+        let crossed = false;
+        windowEvents.forEach((ev) => {
+          const delayMs = Math.max(0, (ev.time - winStart) * 1000);
+          const tid = setTimeout(() => {
+            if (!crossed && ev.time >= spliceTime) {
+              crossed = true;
+              if (statusEl) statusEl.textContent = 'Post-cut (Splice crossed)';
+            }
+            if (ev.type === 'o') this.spliceTerm?.write(ev.data);
+          }, delayMs);
+          this.spliceTimers.push(tid);
+        });
+        const doneTid = setTimeout(() => {
+          if (statusEl) statusEl.textContent = 'Preview complete';
+        }, Math.max(200, (winEnd - winStart) * 1000 + 50));
+        this.spliceTimers.push(doneTid);
+      }
+
+      compileOutputMatcher(findStr, isRegex, matchCase) {
+        if (!findStr) return { rx: null, error: null };
+        try {
+          const flags = matchCase ? 'g' : 'gi';
+          const pattern = isRegex ? findStr : findStr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          return { rx: new RegExp(pattern, flags), error: null };
+        } catch (err) {
+          return { rx: null, error: err.message };
+        }
+      }
+
+      findOutputMatches(findStr, isRegex, matchCase, crossChunk) {
+        const { rx, error } = this.compileOutputMatcher(findStr, isRegex, matchCase);
+        if (error) return { error, matches: 0, eventHits: 0, runs: [] };
+        if (!rx) return { error: null, matches: 0, eventHits: 0, runs: [] };
+
+        let matches = 0;
+        const touchedEvents = new Set();
+
+        if (!crossChunk) {
+          for (let i = 0; i < this.events.length; i++) {
+            const ev = this.events[i];
+            if (ev.type !== 'o') continue;
+            rx.lastIndex = 0;
+            const m = ev.data.match(rx);
+            if (m && m.length > 0) {
+              matches += m.length;
+              touchedEvents.add(i);
+            }
+          }
+          return { error: null, matches, eventHits: touchedEvents.size, rx };
+        }
+
+        // Group consecutive 'o' events into contiguous runs
+        const runs = [];
+        let curRun = null;
+        for (let i = 0; i < this.events.length; i++) {
+          const ev = this.events[i];
+          if (ev.type === 'o') {
+            if (!curRun) curRun = { indices: [], spans: [], text: '' };
+            const start = curRun.text.length;
+            curRun.text += ev.data;
+            const end = curRun.text.length;
+            curRun.indices.push(i);
+            curRun.spans.push({ idx: i, start, end });
+          } else if (curRun) {
+            runs.push(curRun);
+            curRun = null;
+          }
+        }
+        if (curRun) runs.push(curRun);
+
+        for (const run of runs) {
+          rx.lastIndex = 0;
+          let m;
+          const runMatches = [];
+          while ((m = rx.exec(run.text)) !== null) {
+            if (m[0].length === 0) {
+              rx.lastIndex++;
+              continue;
+            }
+            const mStart = m.index;
+            const mEnd = m.index + m[0].length;
+            runMatches.push({ start: mStart, end: mEnd, full: m[0] });
+            matches++;
+            for (const sp of run.spans) {
+              if (sp.end > mStart && sp.start < mEnd) touchedEvents.add(sp.idx);
+            }
+          }
+          run.matches = runMatches;
+        }
+
+        return { error: null, matches, eventHits: touchedEvents.size, runs, rx };
+      }
+
+      updateFindMatchCount() {
+        const badge = document.getElementById('edFindMatchCount');
+        if (!badge) return;
+        const findStr = document.getElementById('edFindInput')?.value || '';
+        const isRegex = !!document.getElementById('edFindRegex')?.checked;
+        const matchCase = !!document.getElementById('edFindCase')?.checked;
+        const crossChunk = !!document.getElementById('edFindCrossChunk')?.checked;
+        if (!findStr) {
+          badge.textContent = '0 matches';
+          return;
+        }
+        const res = this.findOutputMatches(findStr, isRegex, matchCase, crossChunk);
+        if (res.error) {
+          badge.textContent = `Invalid regex: ${res.error}`;
+          return;
+        }
+        badge.textContent = `${res.matches} match(es) in ${res.eventHits} event(s)`;
+      }
+
+      replaceAllInOutput(findStr, replaceStr, isRegex, matchCase, crossChunk = true) {
+        const res = this.findOutputMatches(findStr, isRegex, matchCase, crossChunk);
+        if (res.error) {
+          this.player.showToast(`Invalid regex: ${res.error}`, 'triangle-exclamation');
+          return;
+        }
+        if (res.matches === 0) {
           this.player.showToast('No matches found in output', 'magnifying-glass');
           return;
         }
 
+        this.pushUndo();
+        if (!crossChunk) {
+          for (const ev of this.events) {
+            if (ev.type !== 'o') continue;
+            res.rx.lastIndex = 0;
+            ev.data = isRegex ? ev.data.replace(res.rx, replaceStr) : ev.data.replace(res.rx, () => replaceStr);
+          }
+        } else {
+          for (const run of res.runs) {
+            if (!run.matches || run.matches.length === 0) continue;
+            // Apply replacements in reverse match order across spans
+            for (let mIdx = run.matches.length - 1; mIdx >= 0; mIdx--) {
+              const m = run.matches[mIdx];
+              const repVal = isRegex ? m.full.replace(new RegExp(findStr, matchCase ? '' : 'i'), replaceStr) : replaceStr;
+              let placed = false;
+              for (const sp of run.spans) {
+                if (sp.end <= m.start || sp.start >= m.end) continue;
+                const localStart = Math.max(0, m.start - sp.start);
+                const localEnd = Math.min(sp.end - sp.start, m.end - sp.start);
+                const ev = this.events[sp.idx];
+                const before = ev.data.slice(0, localStart);
+                const after = ev.data.slice(localEnd);
+                ev.data = placed ? (before + after) : (before + repVal + after);
+                placed = true;
+              }
+            }
+          }
+        }
+
         this.markDirty();
-        this.renderTable();
-        this.player.showToast(`Replaced ${hits} occurrence(s) in output`, 'check');
+        this.updateStats();
+        this.renderCurrentView();
+        this.player.showToast(`Replaced ${res.matches} occurrence(s) across ${res.eventHits} event(s)`, 'check');
       }
 
-      buildV2CastString() {
+      buildV2CastString({ includeDuration = !!this.includeDurationCheckbox?.checked, eventsOverride = null } = {}) {
+        const evList = eventsOverride || this.events;
         const cols = parseInt(this.header.term?.cols || this.header.width || 80, 10);
         const rows = parseInt(this.header.term?.rows || this.header.height || 24, 10);
         const outHeader = {
           ...this.header,
           version: 2,
           width: cols,
-          height: rows,
-          duration: Number(this.getDuration().toFixed(3))
+          height: rows
         };
         delete outHeader.term;
         delete outHeader.stdout;
+        if (includeDuration) {
+          const dur = evList.length > 0 ? Math.max(0, evList[evList.length - 1].time) : 0;
+          outHeader.duration = roundTimestamp(dur);
+        } else {
+          delete outHeader.duration;
+        }
         const lines = [JSON.stringify(outHeader)];
-        for (const ev of this.events) {
-          lines.push(JSON.stringify([Number(ev.time.toFixed(3)), ev.type, ev.data]));
+        for (const ev of evList) {
+          lines.push(JSON.stringify([roundTimestamp(ev.time), ev.type, ev.data]));
         }
         return lines.join('\n');
       }
@@ -3717,16 +4645,40 @@
         }
       }
 
-      downloadCast() {
+      downloadCast(preset = 'native') {
         if (this.events.length === 0) {
           this.player.showToast('Nothing to download', 'triangle-exclamation');
           return;
         }
-        const castStr = this.buildV2CastString();
+        if (preset === 'transcript') {
+          this.applyToPlayer(false);
+          this.player.exportModal?.classList.remove('hidden');
+          return;
+        }
+
+        let castStr;
+        let suffix = '';
+        if (preset === 'compact') {
+          let cloned = this.events.map(e => ({ time: e.time, type: e.type, data: e.data }));
+          const errBlocks = this.parseCommandBlocks(cloned, null, 'command not found').filter(b => b.hasError);
+          for (let i = errBlocks.length - 1; i >= 0; i--) {
+            const res = this._spliceIndexRangeInList(cloned, errBlocks[i].startIdx, errBlocks[i].endIdx);
+            if (res) cloned = res.events;
+          }
+          this._compressIdleGapsInList(cloned, 2.0);
+          castStr = this.buildV2CastString({ includeDuration: false, eventsOverride: cloned });
+          suffix = '-compact-demo';
+        } else {
+          castStr = this.buildV2CastString({ includeDuration: !!this.includeDurationCheckbox?.checked });
+        }
+
         const blob = new Blob([castStr], { type: 'application/json' });
         const base = (this.header.title || 'edited-session').replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-|-$/g, '');
-        this.player.triggerBlobDownload(blob, `${base || 'edited-session'}.cast`);
-        this.player.showToast('Downloaded edited .cast file', 'download');
+        this.player.triggerBlobDownload(blob, `${base || 'edited-session'}${suffix}.cast`);
+        this.player.showToast(
+          preset === 'compact' ? 'Downloaded Compact Demo .cast (native v2)' : 'Downloaded native v2 .cast file',
+          'download'
+        );
       }
     }
 
