@@ -2823,9 +2823,10 @@
           if (this.volumeSlider) {
             this.volumeSlider.value = activeVol;
             this.volumeSlider.dispatchEvent(new Event('input'));
+          } else {
+            this.synth.setVolume(activeVol / 100);
+            this.audioIcon.className = activeVol < 50 ? 'fa-solid fa-volume-low text-xs text-cyan-400' : 'fa-solid fa-volume-high text-xs text-cyan-400';
           }
-          this.synth.setVolume(activeVol / 100);
-          this.audioIcon.className = activeVol < 50 ? 'fa-solid fa-volume-low text-xs text-cyan-400' : 'fa-solid fa-volume-high text-xs text-cyan-400';
           this.showToast('Mechanical audio ON', 'volume-high');
         } else {
           this.synth.setVolume(0);
@@ -3362,7 +3363,7 @@
         if (text) this.captionOverlay.textContent = text;
       }
 
-      renderFramedCanvas(canvas, charW, charH, fontSize, time, dpr = 1) {
+      renderFramedCanvas(canvas, charW, charH, fontSize, time, dpr = 1, fixedSize = null) {
         const cols = this.term.cols;
         const rows = this.term.rows;
         const pad = this.frameStyle.padding || 0;
@@ -3374,10 +3375,23 @@
         const totalW = winW + pad * 2;
         const totalH = winH + pad * 2;
 
-        canvas.width = totalW * dpr;
-        canvas.height = totalH * dpr;
+        if (!fixedSize) {
+          canvas.width = totalW * dpr;
+          canvas.height = totalH * dpr;
+        }
         const ctx = canvas.getContext('2d');
-        ctx.scale(dpr, dpr);
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        if (fixedSize) {
+          ctx.fillStyle = '#020617';
+          ctx.fillRect(0, 0, fixedSize.width, fixedSize.height);
+          const fitScale = Math.min(1, fixedSize.width / totalW, fixedSize.height / totalH);
+          const offsetX = Math.max(0, (fixedSize.width - totalW * fitScale) / 2);
+          const offsetY = Math.max(0, (fixedSize.height - totalH * fitScale) / 2);
+          ctx.translate(offsetX, offsetY);
+          ctx.scale(fitScale, fitScale);
+        } else {
+          ctx.scale(dpr, dpr);
+        }
 
         // Outer backdrop
         const bg = this.frameStyle.bg;
@@ -3683,6 +3697,7 @@
         try {
           const canvas = document.createElement('canvas');
           this.renderFramedCanvas(canvas, 10, 19, 14, startT, 1);
+          const fixedSize = { width: canvas.width, height: canvas.height };
 
           const mimeTypes = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
           const mimeType = mimeTypes.find(m => MediaRecorder.isTypeSupported(m)) || '';
@@ -3703,7 +3718,7 @@
 
             this.seek(simTime);
             await new Promise(r => this.term.write('', r));
-            this.renderFramedCanvas(canvas, 10, 19, 14, simTime, 1);
+            this.renderFramedCanvas(canvas, 10, 19, 14, simTime, 1, fixedSize);
 
             const pct = Math.min(99, Math.round((elapsedMs / Math.max(100, realDurationMs)) * 100));
             this.gifProgressBar.style.width = `${pct}%`;
@@ -3719,6 +3734,8 @@
 
           if (this._webmCancelled) {
             this.showToast('WebM export cancelled', 'xmark');
+          } else if (chunks.length === 0) {
+            this.showToast('No video frames were captured', 'triangle-exclamation');
           } else {
             const blob = new Blob(chunks, { type: mimeType || 'video/webm' });
             this.triggerBlobDownload(blob, `terminal-${Math.round(startT)}s-${Math.round(endT)}s.webm`);
@@ -4000,9 +4017,14 @@
             const b = this.triageItems[j];
             if (!a || !b || !this.editor) return;
             document.getElementById('batchTriageModal')?.classList.add('hidden');
+            this.editor.pushUndo();
             this.editor.header = JSON.parse(JSON.stringify(a.header));
             this.editor.events = a.events.map(e => ({ time: e.time, type: e.type, data: e.data }));
             this.editor.secondCast = { name: b.name, header: b.header, events: b.events };
+            this.editor.markDirty();
+            this.editor.renderHeaderInputs();
+            this.editor.renderCurrentView();
+            this.editor.updateStats();
             this.editor.openCompareModal();
             this.editor.setCompareTab('forensic');
           });
@@ -4144,11 +4166,12 @@
           ];
           for (const b of blocks) {
             const out = (b.textAccum || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').trimEnd();
+            const fence = out.includes('```') ? '````' : '```';
             parts.push(`<details>`);
             parts.push(`<summary><code>$ ${this.escapeHtml(b.command)}</code> (${this.formatTime(b.startTime)})</summary>\n`);
-            parts.push('```text');
+            parts.push(`${fence}text`);
             parts.push(out || '(no output)');
-            parts.push('```\n');
+            parts.push(`${fence}\n`);
             parts.push(`</details>\n`);
           }
           return parts.join('\n');
